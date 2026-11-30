@@ -16,7 +16,7 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Overview", icon: LayoutDashboard, enabled: true },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, enabled: true },
   { href: "/servers", label: "Servers", icon: Server, enabled: true },
   { href: "/alerts", label: "Alerts", icon: Bell, enabled: true },
   { href: "/incidents", label: "Incidents", icon: TriangleAlert, enabled: true },
@@ -25,5 +25,5 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export function isActive(href: string, pathname: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return pathname === href || pathname.startsWith(href + "/");
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { login } from "@/lib/auth-api";
 
@@ -17,7 +18,7 @@ export function LoginForm() {
     setError(null);
     try {
       await login(email, password);
-      window.location.replace("/");
+      window.location.replace("/dashboard");
     } catch (cause: unknown) {
       if (cause instanceof TypeError) setError("Impossible de joindre l’API Vigil.");
       else setError(cause instanceof Error ? cause.message : "Connexion impossible.");
@@ -28,13 +29,13 @@ export function LoginForm() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-bg p-6">
       <section className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-2xl shadow-black/20 sm:p-8">
-        <div className="flex items-center gap-3">
+        <Link href="/" aria-label="Vigil, accueil" className="inline-flex items-center gap-3">
           <span className="rounded-md bg-primary/10 p-2 text-primary"><Eye size={22} /></span>
           <div>
             <p className="font-semibold">Vigil</p>
             <p className="text-sm text-muted">Monitoring de serveurs</p>
           </div>
-        </div>
+        </Link>
         <h1 className="mt-8 text-2xl font-semibold">Connexion</h1>
         <p className="mt-2 text-sm leading-6 text-muted">Connectez-vous pour consulter l’infrastructure et les réglages.</p>
 

@@ -6,7 +6,7 @@ type IncidentPageProps = { params: Promise<{ id: string }> };
 
 async function IncidentPageContent({ params }: IncidentPageProps) {
   const { id } = await params;
-  return <IncidentDetailView id={id} />;
+  return <IncidentDetailView key={id} id={id} />;
 }
 
 export default function IncidentPage({ params }: IncidentPageProps) {

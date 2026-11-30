@@ -41,10 +41,10 @@ export function IncidentDetailView({ id }: { id: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
-    setError(null);
     fetchIncidentDetail(id, controller.signal)
-      .then(setData)
+      .then((detail) => {
+        if (!controller.signal.aborted) setData(detail);
+      })
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
           setError(cause instanceof Error ? cause.message : "Impossible de charger l’incident");

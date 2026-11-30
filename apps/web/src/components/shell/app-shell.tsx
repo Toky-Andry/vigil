@@ -12,7 +12,7 @@ import { useIncidents } from "@/hooks/use-incidents";
 // Une seule requête d'incidents ouverts, partagée par la barre latérale et la barre du haut.
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/login") return <>{children}</>;
+  if (pathname === "/" || pathname === "/login") return <>{children}</>;
   return (
     <AuthGate>
       {(user) => user ? <AuthenticatedShell user={user}>{children}</AuthenticatedShell> : children}

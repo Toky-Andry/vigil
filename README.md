@@ -141,7 +141,7 @@ npm run dev
 ```
 
 Ouvrez <http://localhost:3000>. Les pages Overview, Servers, Alerts, Incidents et Detection methods utilisent les données de l'API sur le port 4000.
-À la première visite, le site vous redirige vers `http://localhost:3000/login`. Utilisez le compte administrateur créé à l’étape 6. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
+L’accueil public présente Vigil et propose une démo de télémétrie simulée. Cliquez sur **Explorer la démo** puis sur un serveur pour consulter sa courbe CPU. Cliquez sur **Tableau de bord** pour ouvrir `/dashboard`. Si une connexion est nécessaire, utilisez le compte administrateur créé à l’étape 6 sur `/login`. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
 
 ## Vérifier le fonctionnement
 
