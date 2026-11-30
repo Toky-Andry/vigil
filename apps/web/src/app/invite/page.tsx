@@ -92,7 +92,7 @@ function Invitation({ hash }: { hash: string }) {
 export default function InvitePage() {
   const hash = useInvitationHash();
   return <main className="grid min-h-dvh place-items-center bg-bg p-4 text-sm">
-    <section className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-surface p-6">
+    <section className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-surface p-6 wrap-anywhere">
       <Link href="/" className="text-sm font-semibold text-primary">Vigil</Link>
       <h1 className="text-xl font-semibold">Rejoindre un espace</h1>
       {hash ? <Invitation key={hash} hash={hash} />

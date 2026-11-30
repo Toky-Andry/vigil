@@ -17,8 +17,8 @@ export function ServerCard({ server }: { server: ServerSummary }) {
       href={`/servers/${server.id}`}
       className={server.status === "offline" ? `${CARD} ${STALE}` : CARD}
     >
-      <header className="flex items-start justify-between">
-        <div>
+      <header className="flex items-start justify-between gap-2">
+        <div className="min-w-0 wrap-anywhere">
           <h2 className="font-semibold">{server.name}</h2>
           <p className="font-mono text-xs text-muted">{subtitle}</p>
         </div>

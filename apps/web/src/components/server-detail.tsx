@@ -38,7 +38,7 @@ export function ServerDetail({ id }: { id: string }) {
       </Link>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">{missing ? "Serveur introuvable" : data?.server.name ?? "Serveur"}</h1>
+          <h1 className="text-2xl font-semibold wrap-anywhere">{missing ? "Serveur introuvable" : data?.server.name ?? "Serveur"}</h1>
           {data && <OnlineBadge status={data.server.status} />}
         </div>
         {!missing && <RangePicker value={range} onChange={setRange} />}

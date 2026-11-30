@@ -17,6 +17,7 @@
   padding: 2px 5px;
 }
 .version { color: #60a5fa; background: #101b2b; }
+.touchTarget { display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; }
 .primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid; border-radius: 5px; font-weight: 600; }
 .primary { background: #347bf3; border-color: #5291ff; color: white; }
 .primary:hover { background: #296ce2; }
@@ -33,8 +34,19 @@
 .tintedIcon { border: 1px solid #29486b; }
 .tintedIcon[data-tone=red] { color: #f45f62; border-color: #5c2a35; background: #291d2a; }
 .tintedIcon[data-tone=amber] { color: #fbaf29; border-color: #564125; background: #252222; }
-.stage { display: flex; justify-content: space-between; align-items: center; }
-.stage > span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 4px; background: #192538; color: #60a5fa; font: 600 12px/1 var(--font-jetbrains), monospace; }
+.steps { --step-gap: 1.5rem; --step-size: 28px; gap: var(--step-gap); }
+.steps li { position: relative; min-width: 0; padding-inline-start: calc(var(--step-size) + 12px); }
+.steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: var(--step-size);
+  left: calc(var(--step-size) / 2);
+  width: 1px;
+  height: calc(100% + var(--step-gap) - var(--step-size));
+  background: #364c69;
+}
+.stepNumber { position: absolute; inset: 0 auto auto 0; display: grid; place-items: center; width: var(--step-size); height: var(--step-size); border: 1px solid #344969; border-radius: 4px; background: #192538; color: #83b8ff; font: 600 12px/1 var(--font-jetbrains), monospace; }
+.stage { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-height: var(--step-size); }
 .stage small, .resultLink { background: var(--canvas); color: #c1c9d6; }
 .steps li:nth-child(3) small { color: #61d695; border-color: #205039; }
 .steps li:nth-child(4) small { color: #60a5fa; border-color: #28476a; }
@@ -61,20 +73,26 @@
 .legend span:nth-child(2) i { border-color: #98a2b4; border-top-style: dashed; }
 .legend span:last-child { color: #f87777; }
 .legend span:last-child i { border-color: currentColor; border-top-style: dashed; }
-.annotation { position: absolute; top: 8%; transform: translateX(-50%); display: grid; gap: 1px; width: max-content; max-width: 90%; padding: 3px 7px; border: 1px solid #d05a60; border-radius: 4px; background: #111927; color: var(--muted); font-size: 10px; }
+.plot { --replay-duration: 1.35s; }
+.annotation { grid-column: 1 / -1; justify-self: start; display: grid; gap: 1px; margin-top: 8px; max-width: 100%; padding: 3px 7px; border: 1px solid #93474f; border-radius: 4px; background: #111927; color: var(--muted); font-size: 12px; }
 .annotation strong { color: #ff777a; }
+.driftMarker, .thresholdMarker { position: absolute; width: 8px; height: 8px; translate: -50% -50%; pointer-events: none; }
+.driftMarker { left: var(--drift-x); top: var(--drift-y); border: 2px solid #ff8588; border-radius: 50%; background: var(--canvas); }
+.thresholdMarker { left: var(--threshold-x); top: var(--threshold-y); rotate: 45deg; border: 1px solid var(--canvas); background: #ff8588; }
 
 @media (min-width: 40rem) {
+  .annotation { position: absolute; grid-area: 1 / 2; left: var(--drift-x); top: 6%; transform: translateX(-100%); margin: 0; width: max-content; font-size: 10px; }
   .windowDots { display: flex; }
   .status { position: absolute; top: 12px; right: 9px; margin: 0; }
   .machine[data-high=true] .status { inset: 0 0 auto auto; border: 0; border-radius: 0 3px; background: #c93944; color: white; text-transform: uppercase; }
 }
 @media (min-width: 64rem) {
-  .steps::before { content: ""; position: absolute; top: 42%; right: 2%; left: 2%; height: 1px; background: #344153; }
+  .steps li { padding: calc(var(--step-size) + 12px) 0 0; }
+  .steps li:not(:last-child)::after { top: calc(var(--step-size) / 2); left: var(--step-size); width: calc(100% + var(--step-gap) - var(--step-size)); height: 1px; }
 }
 @media (max-width: 39.99rem) {
   .pill { padding-inline: 7px; gap: 5px; font-size: 10px; }
-  .annotation { transform: translateX(-65%); font-size: 9px; }
+  .touchTarget { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -82,10 +100,10 @@
   .intro h1 { animation-delay: 70ms; }
   .intro > :nth-child(3) { animation-delay: 125ms; }
   .intro > :nth-child(4) { animation-delay: 180ms; }
-  .plot[data-playback=waiting] :is(.trace,.zone,.annotation) { opacity: 0; }
-  .plot[data-playback=playing] .trace { animation: draw 1.35s cubic-bezier(.3,.04,.28,1) both; }
-  .plot[data-playback=playing] .zone { animation: signal .4s .52s ease-out backwards; }
-  .plot[data-playback=playing] .annotation { animation: signal .3s .68s ease-out backwards; }
+  .plot[data-playback=waiting] :is(.trace,.zone,.annotation,.driftMarker,.thresholdMarker) { opacity: 0; }
+  .plot[data-playback=playing] :is(.trace,.zone) { animation: draw var(--replay-duration) linear both; }
+  .plot[data-playback=playing] :is(.annotation,.driftMarker) { animation: signal .12s ease-out calc(var(--replay-duration) * var(--drift-progress)) both; }
+  .plot[data-playback=playing] .thresholdMarker { animation: signal .12s ease-out calc(var(--replay-duration) * var(--threshold-progress)) both; }
   .pill i, .machine[data-high=true] strong i { animation: pulse 1.45s ease-out 3; }
   .track i { transform-origin: left; animation: meter .7s ease-out both; }
   .primary, .secondary, .machine, .card { transition: transform .18s ease-out, border-color .18s ease-out, background .18s ease-out; }
@@ -99,7 +117,7 @@
 }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
 @keyframes card-in { from { opacity: .74; translate: 0 8px; } to { opacity: 1; translate: 0; } }
-@keyframes draw { from { clip-path: inset(-4px 100% -4px 0); } to { clip-path: inset(-4px -4px -4px 0); } }
+@keyframes draw { from { clip-path: inset(0 100% 0 0) view-box; } to { clip-path: inset(0) view-box; } }
 @keyframes signal { from { opacity: 0; } }
 @keyframes pulse { 0% { outline: 0 solid currentColor; } 80%,100% { outline: 4px solid transparent; } }
 @keyframes meter { from { transform: scaleX(0); } }

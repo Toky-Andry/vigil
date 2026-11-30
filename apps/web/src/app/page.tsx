@@ -66,8 +66,8 @@ export default function Home() {
           <a href="#fonctionnalites">Features</a><a href="#architecture">How it works</a><a href="#resultats">Results</a><a href={docs}>Docs</a>
         </nav>
         <div className="ml-auto flex gap-1.5 text-xs">
-          <Link href="/register" lang="fr" className={`${styles.secondary} min-h-8 px-2 sm:px-2.5`}>Créer un compte</Link>
-          <Link href="/dashboard" className={`${styles.primary} min-h-8 px-2 sm:px-2.5`}>Dashboard <ArrowRight size={13} aria-hidden="true" /></Link>
+          <Link href="/register" lang="fr" className={styles.touchTarget}><span className={`${styles.secondary} min-h-8 px-2 sm:px-2.5`}>Créer un compte</span></Link>
+          <Link href="/dashboard" className={styles.touchTarget}><span className={`${styles.primary} min-h-8 px-2 sm:px-2.5`}>Dashboard <ArrowRight size={13} aria-hidden="true" /></span></Link>
         </div>
       </div></header>
 
@@ -103,11 +103,12 @@ export default function Home() {
         <section id="architecture" className={section}><div className={wrap}>
           <p className={eyebrow}>End-to-end pipeline</p><h2 className={heading}>How it works.</h2>
           <p className={description}>A four-stage telemetry pipeline designed for deterministic speed and statistical accuracy.</p>
-          <ol className={`${styles.steps} relative mt-6 grid gap-3 sm:mt-9 sm:grid-cols-2 lg:mt-12 lg:grid-cols-4 lg:gap-4`}>
-            {steps.map(({ title, stage, body, detail }, index) => <li className={`${card} relative flex flex-col`} key={title}>
-              <div className={styles.stage}><span>0{index + 1}</span><small>{stage}</small></div>
-              <h3 className={cardTitle}>{title}</h3><p className={`${cardBody} pb-4`}>{body}</p>
-              <code className="mt-auto border-t border-(--line) pt-2.5 text-[11px] text-slate-300">{detail}</code>
+          <ol className={`${styles.steps} mt-6 grid sm:mt-9 lg:mt-12 lg:grid-cols-4`}>
+            {steps.map(({ title, stage, body, detail }, index) => <li key={title}>
+              <span className={styles.stepNumber} aria-hidden="true">0{index + 1}</span>
+              <div className={styles.stage}><h3 className="text-sm font-semibold sm:text-base">{title}</h3><small>{stage}</small></div>
+              <p className={`${cardBody} mt-1.5`}>{body}</p>
+              <code className="mt-2 block text-[11px] text-slate-400">{detail}</code>
             </li>)}
           </ol>
         </div></section>

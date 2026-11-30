@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import styles from "./landing.module.css";
 
@@ -16,7 +16,7 @@ const machines = [
 const staticThreshold = 90;
 const sampleMs = 500;
 const replayStart = Date.UTC(2026, 0, 1, 14, 31, 54, 500);
-const timeAt = (index: number) => new Date(replayStart + index * sampleMs).toISOString().slice(11, 19);
+const timeAt = (index: number) => new Date(replayStart + index * sampleMs).toISOString().slice(11, 21);
 
 function previewSeries(samples: number[]) {
   let mean = samples[0];
@@ -53,20 +53,42 @@ export function TelemetryPreview() {
   const machine = machines[selected];
   const { baseline, firstDrift } = previewSeries(machine.cpu);
   const breach = machine.cpu.findIndex(value => value >= staticThreshold);
-  const recovery = machine.cpu.findIndex((value, index) => index > breach && value < staticThreshold);
+  const recovery = breach < 0 ? -1 : machine.cpu.findIndex((value, index) => index > breach && value < staticThreshold);
+  // The line reaches the threshold between the two readings that bracket it.
+  let crossing = breach;
+  if (breach > 0) {
+    const previous = machine.cpu[breach - 1];
+    crossing = breach - 1 + (staticThreshold - previous) / (machine.cpu[breach] - previous);
+  }
   const floor = selected === 0 ? 25 : 0;
-  const x = (index: number) => index * 100 / (machine.cpu.length - 1);
+  const progress = (index: number) => index / (machine.cpu.length - 1);
+  const x = (index: number) => progress(index) * 100;
   const y = (value: number) => (100 - value) * 100 / (100 - floor);
   const points = (values: number[]) => values.map((value, index) => `${10 * x(index)},${y(value)}`).join(" ");
-  const chartLabel = firstDrift >= 0
-    ? `EWMA drift at ${timeAt(firstDrift)}. Static threshold crossed at ${timeAt(breach)}.`
-    : "CPU usage stays within its normal range throughout the sample.";
+  const chartLabel = [
+    firstDrift >= 0 && `EWMA drift at ${timeAt(firstDrift)}.`,
+    crossing >= 0 && `The trace reaches ${staticThreshold}% at ${timeAt(crossing)}.`,
+  ].filter(Boolean).join(" ") || "CPU usage stays within its normal range throughout the sample.";
+  const cueStyles = {
+    ...(firstDrift >= 0 && {
+      "--drift-progress": progress(firstDrift),
+      "--drift-x": `${x(firstDrift)}%`,
+      "--drift-y": `${y(machine.cpu[firstDrift])}%`,
+    }),
+    ...(crossing >= 0 && {
+      "--threshold-progress": progress(crossing),
+      "--threshold-x": `${x(crossing)}%`,
+      "--threshold-y": `${y(staticThreshold)}%`,
+    }),
+  } as CSSProperties;
   return (
     <div id="demo" className="scroll-mt-4 rounded-lg border border-(--line) bg-(--surface) p-2 font-mono text-xs shadow-lg sm:p-4 lg:p-5" role="region" tabIndex={-1} aria-label="Interactive simulated telemetry">
       <div className="flex min-h-7 items-center gap-2 border-b border-(--line) pb-2 text-slate-300 sm:min-h-9 sm:gap-3 sm:pb-3">
         <span className={styles.windowDots} aria-hidden="true"><i /><i /><i /></span>
         <span className="min-w-0 text-[10px] sm:text-[11px]">cluster-us-east <span className="text-slate-500">{"//"}</span> production-fleet</span>
-        <button type="button" className="ml-auto inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded border border-emerald-900 bg-[#10271f] px-1.5 text-[10px] text-emerald-300 hover:border-emerald-600" onClick={() => setReplay(value => value + 1)} title="Replay the simulated stream" aria-label="Replay the simulated stream"><RotateCcw size={11} /> Demo replay</button>
+        <button type="button" className={`${styles.touchTarget} group ml-auto shrink-0 cursor-pointer`} onClick={() => setReplay(value => value + 1)} title="Replay the simulated stream" aria-label="Replay the simulated stream">
+          <span className="inline-flex min-h-6 items-center gap-1 rounded border border-emerald-900 bg-[#10271f] px-1.5 text-[10px] text-emerald-300 group-hover:border-emerald-600"><RotateCcw size={11} /> Demo replay</span>
+        </button>
         <time className="hidden text-[10px] text-slate-400 sm:block">14:32:45 UTC</time>
       </div>
       <div className="mt-2 grid grid-cols-3 gap-1 sm:mt-3 sm:gap-3" role="group" aria-label="Select a server">
@@ -90,9 +112,9 @@ export function TelemetryPreview() {
           </div>
           <div className={`${styles.legend} flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] sm:gap-x-3`}><span><i />Telemetry</span><span><i />EWMA Baseline</span><span><i />Static Threshold [90%]</span></div>
         </figcaption>
-        <div key={`${selected}-${replay}`} ref={plotRef} className={`${styles.plot} mt-3 grid h-24 grid-cols-[1.7rem_minmax(0,1fr)] gap-1 sm:mt-6 sm:mr-3 sm:h-32 sm:grid-cols-[2rem_minmax(0,1fr)] sm:gap-2`}>
+        <div key={`${selected}-${replay}`} ref={plotRef} style={cueStyles} className={`${styles.plot} relative mt-3 grid grid-cols-[1.7rem_minmax(0,1fr)] gap-x-1 sm:mt-6 sm:mr-3 sm:grid-cols-[2rem_minmax(0,1fr)] sm:gap-x-2`}>
           <div className="flex flex-col justify-between text-right text-[9px] leading-none text-slate-400 sm:text-[10px]" aria-hidden="true">{[100,75,50,25,0].filter(v => v >= floor).map(v => <span key={v}>{v}%</span>)}</div>
-          <div className="relative min-h-0 min-w-0">
+          <div className="relative h-24 min-w-0 sm:h-32">
             <svg className="block size-full" viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label={chartLabel}>
               <defs><linearGradient id="drift-zone" x2="0" y2="1"><stop stopColor="#ef4444" stopOpacity=".20" /><stop offset="1" stopColor="#ef4444" stopOpacity=".03" /></linearGradient></defs>
               {[100,75,50,25,0].filter(v => v >= floor).map(v => <line key={v} x1="0" x2="1000" y1={y(v)} y2={y(v)} stroke="#273044" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />)}
@@ -104,11 +126,13 @@ export function TelemetryPreview() {
               <line x1="0" x2="1000" y1={y(staticThreshold)} y2={y(staticThreshold)} stroke="#ef5b5b" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
               <polyline className={styles.trace} points={points(machine.cpu)} fill="none" stroke="#63afff" strokeWidth="2.4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             </svg>
-            {firstDrift >= 0 && <div className={styles.annotation} style={{left: `${x(firstDrift)}%`}}>
-              <strong>● EWMA Drift Trigger: {timeAt(firstDrift)}</strong>
-              <span>+{(machine.cpu[firstDrift] - baseline[firstDrift]).toFixed(1)} pts · {((breach-firstDrift)*sampleMs/1000).toFixed(1)}s before threshold breach</span>
-            </div>}
+            {firstDrift >= 0 && <span className={styles.driftMarker} aria-hidden="true" />}
+            {crossing >= 0 && <span className={styles.thresholdMarker} aria-hidden="true" />}
           </div>
+          {firstDrift >= 0 && <div className={styles.annotation}>
+            <strong>EWMA Drift Trigger: {timeAt(firstDrift)}</strong>
+            <span>+{(machine.cpu[firstDrift] - baseline[firstDrift]).toFixed(1)} pts{crossing > firstDrift && ` · ${((crossing - firstDrift) * sampleMs / 1000).toFixed(1)}s before 90%`}</span>
+          </div>}
         </div>
       </figure>
     </div>
