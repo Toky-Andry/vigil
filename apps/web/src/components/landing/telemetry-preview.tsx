@@ -1,72 +1,116 @@
 "use client";
 
-import { useState } from "react";
-import { Activity, CircleAlert, Cpu, Terminal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import styles from "./landing.module.css";
 
 const machines = [
-  { name: "web-01", role: "Serveur web", ram: "5,8 / 8 Go",
-    cpu: [21,22,21,24,22,19,22,21,25,23,22,22,23,22,25,24,26,27,26,28,31,43,56,61,67,71,75,82,85,88,94,96,93,95,91,90] },
-  { name: "api-02", role: "API applicative", ram: "2,1 / 8 Go",
-    cpu: [19,21,24,22,20,25,22,23,24,25,20,23,26,21,22,24,28,30,26,25,24,31,29,24,22,25,23,27,28,24,25,22,24,23,25,24] },
-  { name: "db-01", role: "PostgreSQL", ram: "4,2 / 16 Go",
-    cpu: [32,33,31,35,32,33,34,31,36,38,34,33,35,36,32,30,31,35,38,40,37,39,36,35,39,41,38,34,37,39,40,42,38,36,37,39] },
+  { name: "web-01", host: "10.0.1.12", role: "Ubuntu 22.04", ram: "6.1/8.0 GB", load: "14.28", cores: 4, signal: "CPU Saturation",
+    cpu: [38,39,40,41,41,40,39,38,39,41,43,42,41,41,42,43,42,41,40,39,41,42,44,45,47,50,55,62,70,78,84,88,91,92,93,94.2,86,77,66,54,50,47,44] },
+  { name: "api-02", host: "10.0.2.48", role: "Debian 12", ram: "4.2/16.0 GB", load: "2.15", cores: 8, signal: "API Workload",
+    cpu: [13,14,15,16,16,14,13,14,17,18,17,16,14,15,16,18,19,17,16,17,19,21,20,18,17,17,16,15,14,15,16,17,16] },
+  { name: "db-01", host: "10.0.4.11", role: "PostgreSQL", ram: "18.4/32.0 GB", load: "4.80", cores: 16, signal: "Database Workload",
+    cpu: [38,39,40,42,43,42,41,39,38,41,44,46,47,45,44,41,42,44,47,49,50,52,51,49,48,47,46,45,47,48,49.1] },
 ];
-const threshold = 85;
+
+const staticThreshold = 90;
+const sampleMs = 500;
+const replayStart = Date.UTC(2026, 0, 1, 14, 31, 54, 500);
+const timeAt = (index: number) => new Date(replayStart + index * sampleMs).toISOString().slice(11, 19);
+
+function previewSeries(samples: number[]) {
+  let mean = samples[0];
+  let firstDrift = -1;
+  const baseline = samples.map((value, index) => {
+    const expected = mean;
+    if (Math.abs(value - mean) > 12) {
+      if (firstDrift === -1) firstDrift = index;
+    } else {
+      mean += 0.2 * (value - mean);
+    }
+    return expected;
+  });
+  return { baseline, firstDrift };
+}
 
 export function TelemetryPreview() {
   const [selected, setSelected] = useState(0);
+  const [replay, setReplay] = useState(0);
+  const plotRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (!plot || !("IntersectionObserver" in window)) return;
+    plot.dataset.playback = "waiting";
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        plot.dataset.playback = "playing";
+        observer.disconnect();
+      }
+    }, { threshold: 0.15 });
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, [selected, replay]);
   const machine = machines[selected];
-  const initial = machine.cpu.slice(0, 12);
-  const baseline = initial.reduce((sum, value) => sum + value, 0) / initial.length;
-  const rise = machine.cpu.findIndex(value => value > baseline + 15);
-  const points = machine.cpu.map((value, index) => `${index * 1000 / (machine.cpu.length - 1)},${100 - value}`).join(" ");
+  const { baseline, firstDrift } = previewSeries(machine.cpu);
+  const breach = machine.cpu.findIndex(value => value >= staticThreshold);
+  const recovery = machine.cpu.findIndex((value, index) => index > breach && value < staticThreshold);
+  const floor = selected === 0 ? 25 : 0;
+  const x = (index: number) => index * 100 / (machine.cpu.length - 1);
+  const y = (value: number) => (100 - value) * 100 / (100 - floor);
+  const points = (values: number[]) => values.map((value, index) => `${10 * x(index)},${y(value)}`).join(" ");
+  const chartLabel = firstDrift >= 0
+    ? `EWMA drift at ${timeAt(firstDrift)}. Static threshold crossed at ${timeAt(breach)}.`
+    : "CPU usage stays within its normal range throughout the sample.";
   return (
-    <div className={styles.terminal} id="demo" aria-label="Démonstration interactive de télémétrie">
-      <div className={styles.terminalBar}>
+    <div id="demo" className="scroll-mt-4 rounded-lg border border-(--line) bg-(--surface) p-2 font-mono text-xs shadow-lg sm:p-4 lg:p-5" role="region" tabIndex={-1} aria-label="Interactive simulated telemetry">
+      <div className="flex min-h-7 items-center gap-2 border-b border-(--line) pb-2 text-slate-300 sm:min-h-9 sm:gap-3 sm:pb-3">
         <span className={styles.windowDots} aria-hidden="true"><i /><i /><i /></span>
-        <span><Terminal size={14} /> vigil / infrastructure</span>
-        <span className={styles.sample}><i /> Données simulées</span>
+        <span className="min-w-0 text-[10px] sm:text-[11px]">cluster-us-east <span className="text-slate-500">{"//"}</span> production-fleet</span>
+        <button type="button" className="ml-auto inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded border border-emerald-900 bg-[#10271f] px-1.5 text-[10px] text-emerald-300 hover:border-emerald-600" onClick={() => setReplay(value => value + 1)} title="Replay the simulated stream" aria-label="Replay the simulated stream"><RotateCcw size={11} /> Demo replay</button>
+        <time className="hidden text-[10px] text-slate-400 sm:block">14:32:45 UTC</time>
       </div>
-      <div className={styles.terminalBody}>
-        <div className={styles.machines} role="group" aria-label="Choisir le serveur du graphique">
-          {machines.map((server, index) => {
-            const cpu = server.cpu[server.cpu.length - 1];
-            const high = cpu > threshold;
-            return (
-              <button type="button" key={server.name} aria-pressed={index === selected} aria-controls="telemetry-chart"
-                className={styles.machine} data-high={high} onClick={() => setSelected(index)}>
-                <span className={styles.machineHead}><strong><i />{server.name}</strong><small>{high ? "Alerte CPU" : "Normal"}</small></span>
-                <span className={styles.role}>{server.role}</span>
-                <span className={styles.machineStat}><span>CPU</span><b>{cpu} %</b></span>
-                <span className={styles.track}><i style={{ width: `${cpu}%` }} /></span>
-                <span className={styles.machineStat}><span>RAM</span>{server.ram}</span>
-              </button>
-            );
-          })}
-        </div>
-        <figure id="telemetry-chart" className={styles.chart}>
-          <figcaption><strong><Activity size={16} /> Activité CPU <span>/ {machine.name}</span></strong><span>Fenêtre de 15 min</span></figcaption>
-          <div className={styles.legend}><span><i />CPU</span><span><i />Moyenne initiale</span><span><i />Seuil de 85 %</span></div>
-          <div className={styles.plot}>
-            <div className={styles.axis} aria-hidden="true">{[100, 75, 50, 25, 0].map(v => <span key={v}>{v} %</span>)}</div>
-            <div className={styles.plotArea}><svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label={`Charge CPU simulée de ${machine.name}, entre ${Math.min(...machine.cpu)} et ${Math.max(...machine.cpu)} pour cent. Moyenne des douze premières mesures : ${Math.round(baseline)} pour cent.`}>
-              <defs><linearGradient id="cpu-fill" x2="0" y2="1"><stop stopColor="#388aff" stopOpacity=".38" /><stop offset="1" stopColor="#388aff" stopOpacity=".02" /></linearGradient></defs>
-              {[0,25,50,75,100].map(y => <line key={y} x1="0" x2="1000" y1={y} y2={y} stroke="#273044" vectorEffect="non-scaling-stroke" />)}
-              <polygon fill="url(#cpu-fill)" points={`0,100 ${points} 1000,100`} />
-              <line x1="0" x2="1000" y1={100-baseline} y2={100-baseline} stroke="#91a2ba" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
-              <line x1="0" x2="1000" y1={100-threshold} y2={100-threshold} stroke="#f17273" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-              <polyline points={points} stroke="#5aabff" strokeWidth="2" strokeLinejoin="round" fill="none" vectorEffect="non-scaling-stroke" />
-            </svg>
-            {rise >= 0 && <span className={styles.annotation} style={{ left: `${rise * 100 / (machine.cpu.length - 1)}%`, bottom: `${machine.cpu[rise]}%` }}>
-              Hausse à {machine.cpu[rise]} %
-            </span>}
-            </div>
+      <div className="mt-2 grid grid-cols-3 gap-1 sm:mt-3 sm:gap-3" role="group" aria-label="Select a server">
+        {machines.map((server, index) => {
+          const high = index === 0;
+          const reading = high ? Math.max(...server.cpu) : server.cpu[server.cpu.length - 1];
+          return <button type="button" key={server.name} aria-pressed={selected === index} aria-controls="telemetry-chart"
+            className={`${styles.machine} relative min-w-0 cursor-pointer rounded border p-1.5 text-left sm:px-3 sm:py-3 lg:p-3.5`} data-high={high} onClick={() => setSelected(index)}>
+            <strong className="flex items-center gap-1 text-xs sm:gap-1.5 sm:text-sm"><i />{server.name}</strong><small className={styles.status}>{high ? "Anomaly triggered" : "Nominal"}</small>
+            <span className="mt-1 mb-2 hidden text-[11px] text-(--muted) sm:block">{server.host} • {server.role}</span>
+            <span className="mt-1 flex flex-wrap items-center justify-between gap-x-1 text-[10px] text-slate-300 sm:mt-0 sm:text-[11px]"><span>CPU Usage</span><b>{reading.toFixed(1)}%<span className="hidden sm:inline"> ({(reading * server.cores / 100).toFixed(2)}c)</span></b></span>
+            <span className={`${styles.track} mt-1 mb-0.5 block h-1 overflow-hidden rounded bg-slate-800 sm:mb-1.5`}><i style={{ width: `${reading}%` }} /></span>
+            <span className="hidden flex-wrap justify-between gap-x-1 text-[10px] text-slate-300 sm:flex"><span>RAM: {server.ram}</span><span>Load: {server.load}</span></span>
+          </button>;
+        })}
+      </div>
+      <figure id="telemetry-chart" className="mt-2 rounded border border-(--line) bg-(--canvas) px-2 pt-2.5 pb-4 sm:mt-4 sm:px-4 sm:pt-3.5 sm:pb-7" aria-label={`Simulated CPU telemetry for ${machine.name}`}>
+        <figcaption className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5 text-[10px] text-(--muted) sm:text-[11px]">
+          <div><strong className="block font-sans text-xs font-semibold text-white sm:inline sm:text-sm">Telemetry Stream: {machine.name} {machine.signal}</strong> <small className="text-[10px]">(500ms sample frequency)</small>
+            <p>{firstDrift >= 0 ? `Static alert threshold set at 90.0% — EWMA detected drift at ${machine.cpu[firstDrift].toFixed(1)}%.` : "The telemetry stream tracks the EWMA baseline within the expected range."}</p>
           </div>
-          <div className={styles.times} aria-hidden="true"><span>14:00</span><span>14:05</span><span>14:10</span><span>14:15</span></div>
-          <p className={styles.chartNote} aria-live="polite">{selected === 0 ? <><CircleAlert size={14} /> Le CPU dépasse le seuil de 85 % en fin de fenêtre.</> : <><Cpu size={14} /> Le CPU reste sous le seuil sur toute la fenêtre.</>}</p>
-        </figure>
-      </div>
+          <div className={`${styles.legend} flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] sm:gap-x-3`}><span><i />Telemetry</span><span><i />EWMA Baseline</span><span><i />Static Threshold [90%]</span></div>
+        </figcaption>
+        <div key={`${selected}-${replay}`} ref={plotRef} className={`${styles.plot} mt-3 grid h-24 grid-cols-[1.7rem_minmax(0,1fr)] gap-1 sm:mt-6 sm:mr-3 sm:h-32 sm:grid-cols-[2rem_minmax(0,1fr)] sm:gap-2`}>
+          <div className="flex flex-col justify-between text-right text-[9px] leading-none text-slate-400 sm:text-[10px]" aria-hidden="true">{[100,75,50,25,0].filter(v => v >= floor).map(v => <span key={v}>{v}%</span>)}</div>
+          <div className="relative min-h-0 min-w-0">
+            <svg className="block size-full" viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label={chartLabel}>
+              <defs><linearGradient id="drift-zone" x2="0" y2="1"><stop stopColor="#ef4444" stopOpacity=".20" /><stop offset="1" stopColor="#ef4444" stopOpacity=".03" /></linearGradient></defs>
+              {[100,75,50,25,0].filter(v => v >= floor).map(v => <line key={v} x1="0" x2="1000" y1={y(v)} y2={y(v)} stroke="#273044" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />)}
+              {firstDrift >= 0 && recovery > firstDrift && <g className={styles.zone}>
+                <rect x={10*x(firstDrift)} width={10*(x(recovery)-x(firstDrift))} height="100" fill="url(#drift-zone)" />
+                {[firstDrift,recovery].map(i => <line key={i} x1={10*x(i)} x2={10*x(i)} y1="0" y2="100" stroke="#eb5757" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />)}
+              </g>}
+              <polyline points={points(baseline)} fill="none" stroke="#8893a7" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />
+              <line x1="0" x2="1000" y1={y(staticThreshold)} y2={y(staticThreshold)} stroke="#ef5b5b" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+              <polyline className={styles.trace} points={points(machine.cpu)} fill="none" stroke="#63afff" strokeWidth="2.4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+            {firstDrift >= 0 && <div className={styles.annotation} style={{left: `${x(firstDrift)}%`}}>
+              <strong>● EWMA Drift Trigger: {timeAt(firstDrift)}</strong>
+              <span>+{(machine.cpu[firstDrift] - baseline[firstDrift]).toFixed(1)} pts · {((breach-firstDrift)*sampleMs/1000).toFixed(1)}s before threshold breach</span>
+            </div>}
+          </div>
+        </div>
+      </figure>
     </div>
   );
 }
