@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ServerCard } from "@/components/server-card";
 import { useServers } from "@/hooks/use-servers";
 import { API_URL } from "@/lib/api";
@@ -16,7 +17,10 @@ export function Overview() {
   }
   if (!servers) return <p className="text-sm text-muted">Chargement…</p>;
   if (servers.length === 0) {
-    return <p className="text-sm text-muted">Aucun serveur enregistré.</p>;
+    return <section className="rounded-lg border border-border bg-surface p-5">
+      <h2 className="font-semibold">Aucun serveur à surveiller</h2>
+      <Link href="/servers?add=1" className="mt-3 inline-flex rounded-md bg-primary-strong px-3 py-2 text-sm font-semibold text-bg">Ajouter mon premier serveur</Link>
+    </section>;
   }
 
   return (

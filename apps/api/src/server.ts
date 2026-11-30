@@ -12,6 +12,7 @@ import { serverRoutes } from "./routes/servers.js";
 import { streamRoutes } from "./routes/stream.js";
 import { internalRoutes } from "./routes/internal.js";
 import { settingsRoutes } from "./routes/settings.js";
+import { workspaceRoutes } from "./routes/workspaces.js";
 import { authRoutes } from "./routes/auth.js";
 import { requireUser } from "./auth.js";
 
@@ -33,6 +34,7 @@ await app.register(ingestRoutes, { prefix: "/api/v1" });
 await app.register(authRoutes, { prefix: "/api/v1" });
 await app.register(async (dashboard) => {
   dashboard.addHook("onRequest", requireUser);
+  await dashboard.register(workspaceRoutes);
   await dashboard.register(serverRoutes);
   await dashboard.register(incidentRoutes);
   await dashboard.register(evaluationRoutes);
@@ -42,6 +44,8 @@ await app.register(async (dashboard) => {
 await app.register(streamRoutes);
 await app.register(internalRoutes, { prefix: "/internal/v1" });
 
+// Require the migration before exposing public registration on an existing installation.
+await pool.query("SELECT workspace_id FROM workspace_members LIMIT 0");
 const stopAlerts = startAlertEngine(app.log);
 
 const close = async () => {

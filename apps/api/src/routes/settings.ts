@@ -22,12 +22,12 @@ const RuleEdit = z.strictObject({
 });
 
 export async function settingsRoutes(app: FastifyInstance) {
-  app.get("/settings/alert-rules", async () => {
+  app.get("/settings/alert-rules", async (req) => {
     const { rows } = await pool.query<AlertRuleRow>(
       `SELECT id, name, metric, operator, threshold, duration_s, severity, xmin::text AS revision
        FROM alert_rules
-       WHERE enabled = true
-       ORDER BY metric, threshold`,
+       WHERE enabled AND workspace_id = $1
+       ORDER BY metric, threshold`, [req.workspaceId],
     );
 
     return rows;
@@ -48,9 +48,9 @@ export async function settingsRoutes(app: FastifyInstance) {
                        ELSE r.name END
        FROM (VALUES ('cpu_pct', 'CPU'), ('ram_pct', 'RAM'), ('disk_pct', 'Disque')) AS m(metric, label)
        WHERE r.id = $1 AND r.enabled AND r.metric = m.metric AND r.operator IN ('>', '<')
-         AND r.xmin::text = $5
+         AND r.xmin::text = $5 AND r.workspace_id = $6
        RETURNING r.id, r.name, r.metric, r.operator, r.threshold, r.duration_s, r.severity, r.xmin::text AS revision`,
-      [params.data.id, Math.fround(threshold), duration_s, severity, revision],
+      [params.data.id, Math.fround(threshold), duration_s, severity, revision, req.workspaceId],
     );
     if (!rows.length) return reply.code(409).send({ error: "rule_changed_or_unavailable" });
     return rows[0];

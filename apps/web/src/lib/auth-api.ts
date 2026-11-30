@@ -14,16 +14,28 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUse
   return body.user;
 }
 
+export class InvalidCredentialsError extends Error {}
+
 export async function login(email: string, password: string): Promise<CurrentUser> {
   const response = await request("/api/v1/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
-  if (response.status === 401 || response.status === 400) throw new Error("E-mail ou mot de passe incorrect.");
+  if (response.status === 401 || response.status === 400) throw new InvalidCredentialsError("Vérifiez votre adresse e-mail et votre mot de passe, puis réessayez.");
   if (!response.ok) throw new Error(`API ${response.status}`);
   const body: { user: CurrentUser } = await response.json();
   return body.user;
+}
+
+export async function register(email: string, password: string): Promise<CurrentUser> {
+  const response = await request("/api/v1/auth/register", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }),
+  });
+  if (response.status === 409) throw new InvalidCredentialsError("Cette adresse est déjà utilisée. Connectez-vous avec votre compte.");
+  if (response.status === 400) throw new InvalidCredentialsError("Vérifiez l’adresse e-mail et choisissez un mot de passe de 12 à 256 caractères.");
+  if (!response.ok) throw new Error(`API ${response.status}`);
+  return (await response.json()).user;
 }
 
 export async function logout(): Promise<void> {

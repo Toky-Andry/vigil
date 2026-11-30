@@ -76,9 +76,11 @@ export function summarizeExperiments(trials: Trial[], incidents: Incident[]) {
   };
 }
 
-export async function evaluationSummary() {
+export async function evaluationSummary(workspace: string | null) {
   const trials = await pool.query<Trial>(
-    "SELECT id, server_id, scenario, injected_at, ended_at FROM experiments WHERE ended_at IS NOT NULL ORDER BY injected_at, id",
+    `SELECT id, server_id, scenario, injected_at, ended_at FROM experiments WHERE ended_at IS NOT NULL
+     AND ($2::boolean OR server_id IN (SELECT id FROM servers WHERE workspace_id=$1)) ORDER BY injected_at, id`,
+    [workspace, workspace === null],
   );
   if (!trials.rowCount) return summarizeExperiments([], []);
   const incidents = await pool.query<Incident>(
@@ -91,6 +93,6 @@ export async function evaluationSummary() {
   return summarizeExperiments(trials.rows, incidents.rows);
 }
 
-export async function evaluationRoutes(app: FastifyInstance) {
-  app.get("/evaluations/summary", evaluationSummary);
+export async function evaluationRoutes(app: FastifyInstance, options: { internal?: boolean }) {
+  app.get("/evaluations/summary", async (req) => evaluationSummary(options.internal ? null : req.workspaceId));
 }

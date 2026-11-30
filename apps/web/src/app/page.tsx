@@ -58,14 +58,17 @@ function DemoLinks() {
 export default function Home() {
   return (
     <div id="accueil" className={`${styles.page} text-sm`} lang="en">
-      <header className="border-b border-(--line) bg-[#0b101a]"><div className={`${wrap} flex flex-wrap items-center gap-x-6 py-2 sm:min-h-14 sm:flex-nowrap lg:gap-x-8`}>
+      <header className="border-b border-(--line) bg-[#0b101a]"><div className={`${wrap} flex flex-wrap items-center gap-x-2 py-2 sm:gap-x-4 sm:min-h-14 sm:flex-nowrap lg:gap-x-8`}>
         <a className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight" href="#accueil">
-          <span className={styles.logo}><Eye size={16} /></span>Vigil <small className={styles.version}>v0.1.0</small>
+          <span className={styles.logo}><Eye size={16} /></span>Vigil <small className={`${styles.version} max-[390px]:hidden`}>v0.1.0</small>
         </a>
         <nav aria-label="Main navigation" className="order-last mt-2 flex w-full justify-between border-t border-(--line) pt-1 text-xs text-slate-300 max-sm:[&_a]:py-1 sm:order-none sm:mt-0 sm:w-auto sm:justify-start sm:gap-4 sm:border-0 sm:pt-0 lg:gap-5">
           <a href="#fonctionnalites">Features</a><a href="#architecture">How it works</a><a href="#resultats">Results</a><a href={docs}>Docs</a>
         </nav>
-        <div className="ml-auto flex gap-1.5 text-xs"><a href={repo} className={`${styles.secondary} min-h-8 px-2 sm:px-2.5`}><GitHubMark /> GitHub</a><a href="#demo" className={`${styles.primary} min-h-8 px-2 sm:px-2.5`}>Live demo <ArrowRight size={13} /></a></div>
+        <div className="ml-auto flex gap-1.5 text-xs">
+          <Link href="/register" lang="fr" className={`${styles.secondary} min-h-8 px-2 sm:px-2.5`}>Créer un compte</Link>
+          <Link href="/dashboard" className={`${styles.primary} min-h-8 px-2 sm:px-2.5`}>Dashboard <ArrowRight size={13} aria-hidden="true" /></Link>
+        </div>
       </div></header>
 
       <main>

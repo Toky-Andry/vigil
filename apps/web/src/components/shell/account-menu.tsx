@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LogOut } from "lucide-react";
+import { selectWorkspace } from "@/lib/workspace-selection";
 import { logout } from "@/lib/auth-api";
 
 export function AccountMenu({ email }: { email: string }) {
@@ -13,6 +14,7 @@ export function AccountMenu({ email }: { email: string }) {
     setFailed(false);
     try {
       await logout();
+      selectWorkspace(null);
       window.location.replace("/login");
     } catch {
       setFailed(true);

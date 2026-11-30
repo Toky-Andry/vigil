@@ -36,15 +36,18 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    Get-Content infra\db\002_indexes.sql | docker exec -i vigil-db psql -U vigil -d vigil
    Get-Content infra\db\003_alerts.sql | docker exec -i vigil-db psql -U vigil -d vigil
    Get-Content infra\db\004_auth.sql | docker exec -i vigil-db psql -U vigil -d vigil
+   Get-Content infra\db\005_workspaces.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    ```
 
    Ne les rejouez pas sur une base qui contient déjà les tables Vigil.
 
-   Pour une installation Vigil déjà existante, appliquez seulement les nouvelles migrations. Après la mise à jour qui ajoute la connexion, exécutez :
+   Pour passer d’une installation avec connexion (migration 004 déjà appliquée) aux espaces privés, arrêtez l’API, puis appliquez la migration suivante une seule fois avant de redémarrer :
 
    ```powershell
-   Get-Content infra\db\004_auth.sql | docker exec -i vigil-db psql -U vigil -d vigil
+   Get-Content infra\db\005_workspaces.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    ```
+
+   Le compte le plus ancien devient propriétaire des serveurs, de leur historique et des règles existantes. Les autres comptes disposent chacun d’un espace personnel. Si l’installation contient déjà des serveurs et qu’aucun compte n’existe, créez d’abord le propriétaire avec la commande de l’étape 6.
 
 4. Installez les dépendances Node, dans chaque dossier :
 
@@ -62,7 +65,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    & .\services\anomaly\.venv\Scripts\python.exe -m pip install -r .\services\anomaly\requirements.txt
    ```
 
-6. Créez le premier compte administrateur avec votre adresse e-mail et un mot de passe de 12 à 256 caractères.
+6. Sur une installation neuve, ouvrez **Créer un compte** une fois l’API et le site démarrés. Pour créer le compte depuis le terminal, utilisez votre adresse e-mail et un mot de passe de 12 à 256 caractères.
 
    ```powershell
    $securePassword = Read-Host "Mot de passe administrateur" -AsSecureString
@@ -83,10 +86,10 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
    ```powershell
    cd apps\api
-   npm run server:create -- omen-dev 127.0.0.1 Windows
+   npm run server:create -- omen-dev 127.0.0.1 Windows admin@example.com
    ```
 
-   Copiez la clé `vgl...` affichée une seule fois dans `apps\agent\.env`, après `VIGIL_API_KEY=`. Ne la partagez pas et ne la commitez pas. Revenez ensuite à la racine : `cd ..\..`.
+   Remplacez `admin@example.com` par l’adresse du propriétaire de l’espace. Copiez la clé `vgl...` affichée une seule fois dans `apps\agent\.env`, après `VIGIL_API_KEY=`. Ne la partagez pas et ne la commitez pas. Revenez ensuite à la racine : `cd ..\..`.
 
 8. Générez un jeton interne aléatoire à partager entre l'API et le service Python :
 
@@ -141,7 +144,13 @@ npm run dev
 ```
 
 Ouvrez <http://localhost:3000>. Les pages Overview, Servers, Alerts, Incidents et Detection methods utilisent les données de l'API sur le port 4000.
-L’accueil public présente Vigil et propose une démo de télémétrie simulée. Cliquez sur **Try the live demo**, choisissez un serveur et utilisez **Demo replay** pour rejouer sa courbe. Le lien **Dashboard** en pied de page ouvre `/dashboard`. Si une connexion est nécessaire, utilisez le compte administrateur créé à l’étape 6 sur `/login`. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
+L’accueil public présente Vigil et propose une démo de télémétrie simulée. Cliquez sur **Try the live demo**, choisissez un serveur et utilisez **Demo replay** pour rejouer sa courbe. Le bouton **Dashboard** en haut à droite ouvre `/dashboard`. Le bouton **Créer un compte** ouvre `/register` et crée un espace personnel avec les règles CPU, RAM et disque par défaut. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
+
+## Partager un espace
+
+Dans **Settings → Membres**, saisissez l’adresse e-mail du collègue et cliquez sur **Créer un lien d’invitation**. Copiez le lien et transmettez-le directement au destinataire. Il est valable sept jours, pour une seule acceptation. Générer un nouveau lien pour la même adresse remplace le précédent.
+
+Le collègue ouvre le lien, se connecte ou crée son compte avec l’adresse invitée, puis clique sur **Accepter l’invitation**. Le sélecteur en haut du tableau de bord lui permet de passer de son espace personnel à l’espace partagé. Les membres peuvent gérer les serveurs, les règles et les expériences de l’espace actif. Le propriétaire gère les invitations et peut retirer l’accès dans **Settings → Membres**.
 
 ## Vérifier le fonctionnement
 
@@ -167,6 +176,8 @@ Avec cette même variable, `npm --prefix apps/api run test:settings` vérifie l�
 
 `npm --prefix apps/api run test:servers` utilise également `VIGIL_TEST_DATABASE_URL` pour tester la création d’un serveur, l’envoi d’une mesure, la révocation et la consultation de son historique.
 
+La commande `npm --prefix apps/api run test:workspaces` vérifie la migration, l’isolation entre deux comptes, les invitations, le retrait et le flux en direct dans un schéma temporaire.
+
 Tests unitaires Python :
 
 ```powershell
@@ -176,7 +187,7 @@ cd D:\dev\vigil
 
 Dans **Detection methods**, choisissez le serveur et le scénario, puis cliquez sur **Démarrer l’essai** juste avant l’injection. Cliquez sur **Terminer l’essai** à la fin de l’injection. Le tableau compte les détections CPU, RAM et disque pour les trois méthodes, et les interruptions d’agent pour Heartbeat.
 
-Pour rejouer douze essais synthétiques dans un schéma PostgreSQL temporaire, lancez `npm --prefix apps/api run experiment:replay`. Le protocole, les résultats mesurés et les commandes d’export figurent dans le [guide des expériences](services/anomaly/README.md).
+Pour rejouer douze essais synthétiques dans un schéma PostgreSQL temporaire, lancez `npm --prefix apps/api run experiment:replay`. Si plusieurs comptes existent, ajoutez `-- adresse@exemple.com` pour choisir les règles à utiliser. Le protocole, les résultats mesurés et les commandes d’export figurent dans le [guide des expériences](services/anomaly/README.md).
 
 ## Fichiers locaux et secrets
 

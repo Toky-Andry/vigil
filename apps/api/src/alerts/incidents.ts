@@ -15,11 +15,11 @@ export async function openIncident(i: NewIncident): Promise<boolean> {
   const { rows } = await pool.query(
     `INSERT INTO incidents (server_id, method, metric, severity, message)
      VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT DO NOTHING RETURNING id`,
+     ON CONFLICT DO NOTHING RETURNING (SELECT workspace_id FROM servers WHERE id=incidents.server_id) AS workspace_id`,
     [i.serverId, i.method, i.metric, i.severity, i.message],
   );
   const created = rows.length > 0;
-  if (created) publish({ type: "incident", action: "opened", server_id: i.serverId });
+  if (created) publish({ type: "incident", action: "opened", server_id: i.serverId }, rows[0].workspace_id);
   return created;
 }
 
@@ -33,10 +33,10 @@ export async function resolveIncident(
      WHERE server_id = $1 AND method = $2
        AND COALESCE(metric, '') = COALESCE($3::text, '')
        AND status <> 'resolved'
-     RETURNING id`,
+     RETURNING (SELECT workspace_id FROM servers WHERE id=incidents.server_id) AS workspace_id`,
     [serverId, method, metric],
   );
   const resolved = rows.length > 0;
-  if (resolved) publish({ type: "incident", action: "resolved", server_id: serverId });
+  if (resolved) publish({ type: "incident", action: "resolved", server_id: serverId }, rows[0].workspace_id);
   return resolved;
 }

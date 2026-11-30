@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { AddServerForm } from "@/components/servers/add-server-form";
 import { ServerTable } from "@/components/servers/server-table";
@@ -8,7 +9,8 @@ import { useServers } from "@/hooks/use-servers";
 
 export function ServersView() {
   const { servers, error, refresh } = useServers(true);
-  const [adding, setAdding] = useState(false);
+  const search = useSearchParams();
+  const [adding, setAdding] = useState(search.get("add") === "1");
 
   return (
     <>

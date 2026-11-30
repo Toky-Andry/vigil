@@ -25,7 +25,7 @@ test("Essais réels depuis le site et attribution commune au site et à la CLI",
   const app = Fastify();
   try {
     await db.query(`CREATE SCHEMA ${schema}`);
-    for (const file of ["001_init", "004_auth"]) {
+    for (const file of ["001_init", "003_alerts", "004_auth", "005_workspaces"]) {
       await pool.query(await readFile(new URL(`../../../infra/db/${file}.sql`, import.meta.url), "utf8"));
     }
     await app.register(authRoutes);
@@ -41,7 +41,7 @@ test("Essais réels depuis le site et attribution commune au site et à la CLI",
     const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });
     const headers = { cookie: `vigil_session=${login.cookies[0].value}` };
     const { rows: [a, b, c] } = await pool.query(
-      "INSERT INTO servers (name,api_key_prefix,api_key_hash) SELECT name,'test',name FROM unnest(ARRAY['a','b','c']) name RETURNING id",
+      "INSERT INTO servers (name,api_key_prefix,api_key_hash,workspace_id) SELECT name,'test',name,u.id FROM unnest(ARRAY['a','b','c']) name CROSS JOIN users u WHERE u.email=$1 RETURNING id", [email],
     );
     const start = { method: "POST" as const, url: "/experiments", payload: { server_id: a.id, scenario: "cpu" } };
     assert.equal((await app.inject(start)).statusCode, 401);
@@ -69,13 +69,13 @@ test("Essais réels depuis le site et attribution commune au site et à la CLI",
       ($1,'cpu','2026-01-01T00:01Z','2026-01-01T00:02Z'),
       ($2,'disk','2026-01-01T00:00Z','2026-01-01T00:04Z'),
       ($1,'agent_offline','2026-01-01T00:05Z','2026-01-01T00:07Z')`, [a.id, b.id]);
-    await pool.query(`INSERT INTO incidents (server_id,method,metric,severity,detected_at) VALUES
-      ($1,'ewma','cpu_pct','warning','2026-01-01T00:01:40Z'),
-      ($1,'ewma','cpu_pct','warning','2026-01-01T00:01:10Z'),
-      ($1,'ewma','disk_pct','warning','2026-01-01T00:01:00Z'),
-      ($3,'ewma','cpu_pct','warning','2026-01-01T00:01:00Z'),
-      ($2,'iforest','system','warning','2026-01-01T00:00:10Z'),
-      ($1,'heartbeat',null,'critical','2026-01-01T00:06:10Z')`, [a.id, b.id, c.id]);
+    await pool.query(`INSERT INTO incidents (server_id,method,metric,severity,detected_at,status) VALUES
+      ($1,'ewma','cpu_pct','warning','2026-01-01T00:01:40Z','resolved'),
+      ($1,'ewma','cpu_pct','warning','2026-01-01T00:01:10Z','resolved'),
+      ($1,'ewma','disk_pct','warning','2026-01-01T00:01:00Z','resolved'),
+      ($3,'ewma','cpu_pct','warning','2026-01-01T00:01:00Z','resolved'),
+      ($2,'iforest','system','warning','2026-01-01T00:00:10Z','resolved'),
+      ($1,'heartbeat',null,'critical','2026-01-01T00:06:10Z','resolved')`, [a.id, b.id, c.id]);
     const summary = await getSummary();
     assert.deepEqual((await app.inject({ url: "/internal/v1/evaluations/summary", headers: internal })).json(), summary);
     assert.equal(summary.experiment_count, 4);

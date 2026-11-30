@@ -32,7 +32,7 @@ export async function ingestRoutes(app: FastifyInstance) {
     if (!key) return reply.code(401).send({ error: "missing_api_key" });
 
     const { rows } = await pool.query(
-      "SELECT id FROM servers WHERE api_key_hash = $1 AND revoked_at IS NULL",
+      "SELECT id, workspace_id FROM servers WHERE api_key_hash = $1 AND revoked_at IS NULL",
       [hashKey(key)],
     );
     if (rows.length === 0) {
@@ -67,7 +67,7 @@ export async function ingestRoutes(app: FastifyInstance) {
        m.load1 ?? null, m.net_rx_bps ?? null, m.net_tx_bps ?? null],
     );
     if (!accepted.rowCount) return reply.code(401).send({ error: "invalid_api_key" });
-    publish({ type: "metric", server_id: serverId });
+    publish({ type: "metric", server_id: serverId }, rows[0].workspace_id);
     return reply.code(202).send({ ok: true });
   });
 }

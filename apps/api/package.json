@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test:auth": "tsx --test test/session.test.ts",
     "test:settings": "tsx --test test/settings.test.ts",
+    "test:workspaces": "tsx --test test/workspaces.test.ts",
     "test:servers": "tsx --test test/servers.test.ts",
     "test:experiments": "tsx --test test/experiments.test.ts",
     "experiment:replay": "tsx --env-file=.env scripts/replay.ts",

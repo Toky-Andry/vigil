@@ -1,10 +1,19 @@
+import { openWorkspace, selectedWorkspace } from "./workspace-selection";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 export async function fetchDashboard(
   path: string, signal?: AbortSignal, init?: Pick<RequestInit, "method" | "headers" | "body">,
 ): Promise<Response> {
-  const response = await fetch(`${API_URL}${path}`, { ...init, signal, cache: "no-store", credentials: "include" });
+  const headers = new Headers(init?.headers);
+  const workspace = selectedWorkspace();
+  if (workspace) headers.set("x-vigil-workspace", workspace);
+  const response = await fetch(`${API_URL}${path}`, { ...init, headers, signal, cache: "no-store", credentials: "include" });
   if (response.status === 401 && !signal?.aborted) window.location.replace("/login");
+  if (response.status === 403 && workspace && !signal?.aborted) {
+    const body = await response.clone().json();
+    if (body.error === "workspace_unavailable" && selectedWorkspace() === workspace) openWorkspace(null);
+  }
   return response;
 }
 

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { createSession, destroySession, findSession, loginCredentials, sessionKey, verifyPassword } from "../auth.js";
+import { adminCredentials, hashPassword, createSession, destroySession, findSession, loginCredentials, sessionKey, verifyPassword } from "../auth.js";
 import { corsOrigins } from "../config.js";
 import { pool } from "../db.js";
 
@@ -8,6 +8,32 @@ export async function authRoutes(app: FastifyInstance) {
     reply.header("cache-control", "no-store");
     if (req.method === "POST" && req.headers.origin && !corsOrigins.includes(req.headers.origin)) {
       return reply.code(403).send({ error: "origin_not_allowed" });
+    }
+  });
+
+  app.post("/auth/register", async (req, reply) => {
+    const parsed = adminCredentials.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_registration" });
+    const { email, password } = parsed.data;
+    const hash = await hashPassword(password);
+    const db = await pool.connect();
+    try {
+      await db.query("BEGIN");
+      const { rows } = await db.query(
+        "INSERT INTO users (email,password_hash) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id,email", [email, hash],
+      );
+      if (!rows.length) {
+        await db.query("ROLLBACK");
+        return reply.code(409).send({ error: "email_unavailable" });
+      }
+      await createSession(rows[0].id, reply, db);
+      await db.query("COMMIT");
+      return reply.code(201).send({ user: rows[0] });
+    } catch (error) {
+      await db.query("ROLLBACK");
+      throw error;
+    } finally {
+      db.release();
     }
   });
 

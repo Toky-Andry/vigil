@@ -1,3 +1,4 @@
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import { LiveIndicator } from "@/components/shell/live-indicator";
 import { SystemStatus } from "@/components/shell/system-status";
 import type { Incident } from "@/lib/incidents-api";
@@ -14,7 +15,8 @@ export function Topbar({ incidents, apiDown, email }: Props) {
   return (
     <header className={HEADER}>
       <span className="font-semibold lg:hidden">Vigil</span>
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-4">
+        <WorkspaceSwitcher />
         <LiveIndicator />
         <SystemStatus incidents={incidents} apiDown={apiDown} />
         <AccountMenu email={email} />

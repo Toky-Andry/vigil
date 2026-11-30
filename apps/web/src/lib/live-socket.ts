@@ -1,3 +1,4 @@
+import { selectedWorkspace, openWorkspace } from "./workspace-selection";
 import { API_URL } from "./api";
 
 export type Topic = "metric" | "incident";
@@ -30,7 +31,10 @@ function onMessage(ev: MessageEvent) {
 }
 
 function connect() {
-  socket = new WebSocket(WS_URL);
+  const url = new URL(WS_URL);
+  const workspace = selectedWorkspace();
+  if (workspace) url.searchParams.set("workspace", workspace);
+  socket = new WebSocket(url);
   socket.onopen = () => {
     attempt = 0;
     connected = true;
@@ -49,6 +53,7 @@ function connect() {
       window.location.replace("/login");
       return;
     }
+    if (event.code === 1008 && event.reason === "workspace unavailable") return openWorkspace(null);
     retryTimer = setTimeout(connect, Math.min(MAX_DELAY_MS, 1000 * 2 ** attempt++));
   };
 }

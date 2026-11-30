@@ -31,7 +31,7 @@ export async function serverRoutes(app: FastifyInstance) {
     const body = NewServer.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "invalid_server" });
     const { name, ip, os } = body.data;
-    const server = await registerServer(name, ip, os || null);
+    const server = await registerServer(req.workspaceId, name, ip, os || null);
     if (!server) return reply.code(409).send({ error: "server_name_taken" });
     return reply.code(201).send(server);
   });
@@ -40,8 +40,8 @@ export async function serverRoutes(app: FastifyInstance) {
     const params = Params.safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: "invalid_request" });
     const { rowCount } = await pool.query(
-      "UPDATE servers SET revoked_at = COALESCE(revoked_at, now()) WHERE id = $1",
-      [params.data.id],
+      "UPDATE servers SET revoked_at = COALESCE(revoked_at, now()) WHERE id = $1 AND workspace_id = $2",
+      [params.data.id, req.workspaceId],
     );
     if (!rowCount) return reply.code(404).send({ error: "server_not_found" });
     return reply.code(204).send();
@@ -51,7 +51,7 @@ export async function serverRoutes(app: FastifyInstance) {
     const params = Params.safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: "invalid_request" });
     // Les clés étrangères suppriment aussi les mesures, incidents et expériences du serveur.
-    const { rowCount } = await pool.query("DELETE FROM servers WHERE id = $1", [params.data.id]);
+    const { rowCount } = await pool.query("DELETE FROM servers WHERE id = $1 AND workspace_id = $2", [params.data.id, req.workspaceId]);
     if (!rowCount) return reply.code(404).send({ error: "server_not_found" });
     return reply.code(204).send();
   });
@@ -67,9 +67,9 @@ export async function serverRoutes(app: FastifyInstance) {
       LEFT JOIN LATERAL (
         SELECT * FROM metrics WHERE server_id = s.id ORDER BY ts DESC LIMIT 1
       ) m ON true
-      WHERE s.revoked_at IS NULL OR $1::boolean
+      WHERE s.workspace_id = $2 AND (s.revoked_at IS NULL OR $1::boolean)
       ORDER BY s.name
-    `, [query.data.include_revoked === "true"]);
+    `, [query.data.include_revoked === "true", req.workspaceId]);
 
     return rows.map((r) => ({
       id: r.id,
@@ -103,8 +103,8 @@ export async function serverRoutes(app: FastifyInstance) {
     const range = RANGES[query.data.range];
 
     const server = await pool.query(
-      `SELECT ${SERVER_FIELDS} FROM servers s WHERE s.id = $1`,
-      [id],
+      `SELECT ${SERVER_FIELDS} FROM servers s WHERE s.id = $1 AND s.workspace_id = $2`,
+      [id, req.workspaceId],
     );
     if (server.rows.length === 0) {
       return reply.code(404).send({ error: "server_not_found" });

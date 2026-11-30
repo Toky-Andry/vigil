@@ -16,11 +16,11 @@ export async function incidentRoutes(app: FastifyInstance) {
       `SELECT i.id, i.server_id, s.name AS server_name, i.method, i.metric,
               i.severity, i.status, i.message, i.detected_at, i.resolved_at
        FROM incidents i JOIN servers s ON s.id = i.server_id
-       WHERE $1::text = 'all'
+       WHERE s.workspace_id = $3 AND ($1::text = 'all'
           OR ($1::text = 'open' AND i.status <> 'resolved')
-          OR ($1::text = 'resolved' AND i.status = 'resolved')
+          OR ($1::text = 'resolved' AND i.status = 'resolved'))
        ORDER BY i.detected_at DESC LIMIT $2`,
-      [q.data.status, q.data.limit],
+      [q.data.status, q.data.limit, req.workspaceId],
     );
     return rows;
   });
@@ -35,8 +35,8 @@ export async function incidentRoutes(app: FastifyInstance) {
               i.message, i.ai_summary, i.detected_at, i.resolved_at
        FROM incidents i
        JOIN servers s ON s.id = i.server_id
-       WHERE i.id = $1`,
-      [params.data.id],
+       WHERE i.id = $1 AND s.workspace_id = $2`,
+      [params.data.id, req.workspaceId],
     );
     const incident = rows[0];
     if (!incident) return reply.code(404).send({ error: "incident_not_found" });

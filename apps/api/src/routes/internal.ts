@@ -77,8 +77,8 @@ export async function internalRoutes(app: FastifyInstance) {
     return { ok: true, resolved };
   });
 
-  await app.register(experimentRoutes);
-  await app.register(evaluationRoutes);
+  await app.register(experimentRoutes, { internal: true });
+  await app.register(evaluationRoutes, { internal: true });
 
   app.get("/evaluation-data", async () => {
     const [experiments, incidents] = await Promise.all([

@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } fr
 import { EventEmitter } from "node:events";
 import { promisify } from "node:util";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { pool } from "./db.js";
 import { corsOrigins } from "./config.js";
@@ -18,6 +19,13 @@ export const loginCredentials = z.object({
 });
 export const adminCredentials = loginCredentials.extend({ password: loginCredentials.shape.password.min(12) });
 
+declare module "fastify" {
+  interface FastifyRequest {
+    user: Session;
+    workspaceId: string;
+  }
+}
+
 type Session = { id: string; email: string; expires_at: Date };
 
 function cookieValue(header: string | undefined, name: string): string | null {
@@ -32,7 +40,7 @@ function cookieValue(header: string | undefined, name: string): string | null {
   }
 }
 
-function tokenHash(token: string): string {
+export function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -72,15 +80,32 @@ export async function requireUser(req: FastifyRequest, reply: FastifyReply): Pro
     await reply.code(403).send({ error: "origin_not_allowed" });
     return;
   }
-  if (await findSession(sessionKey(req))) return;
-  await reply.code(401).send({ error: "authentication_required" });
+  const user = await findSession(sessionKey(req));
+  if (!user) {
+    await reply.code(401).send({ error: "authentication_required" });
+    return;
+  }
+  req.user = user;
+  const workspace = req.headers["x-vigil-workspace"] ?? user.id;
+  if (typeof workspace !== "string" || !z.uuid().safeParse(workspace).success ||
+      !(await canAccessWorkspace(user.id, workspace))) {
+    await reply.code(403).send({ error: "workspace_unavailable" });
+    return;
+  }
+  req.workspaceId = workspace;
 }
 
-export async function createSession(userId: string, reply: FastifyReply): Promise<void> {
+export async function canAccessWorkspace(user: string, workspace: string): Promise<boolean> {
+  if (workspace === user) return true;
+  const membership = await pool.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", [workspace, user]);
+  return membership.rowCount === 1;
+}
+
+export async function createSession(userId: string, reply: FastifyReply, db: Pick<PoolClient, "query"> = pool): Promise<void> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
-  await pool.query("DELETE FROM user_sessions WHERE expires_at <= now()");
-  await pool.query(
+  await db.query("DELETE FROM user_sessions WHERE expires_at <= now()");
+  await db.query(
     "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)",
     [userId, tokenHash(token), expiresAt],
   );

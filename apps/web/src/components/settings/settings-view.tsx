@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { WorkspaceMembers } from "./workspace-members";
 import { CircleHelp, RefreshCw } from "lucide-react";
 import { fetchAlertRules, fetchApiHealth, saveAlertRule, type AlertRule } from "@/lib/settings-api";
 
@@ -140,6 +141,7 @@ export function SettingsView() {
           </button>
         </div>
       </div>
+      <WorkspaceMembers />
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Règles d’alerte fixes</h2>
         <p className="mt-1 text-sm text-muted">Les règles enregistrées s’appliquent au prochain cycle de détection, toutes les 10 secondes.</p>

@@ -24,7 +24,7 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
     const { runAlertCycle } = await import("../src/alerts/scheduler.js");
     const app = Fastify();
     try {
-      for (const name of ["001_init", "002_indexes", "003_alerts", "004_auth"]) {
+      for (const name of ["001_init", "002_indexes", "003_alerts", "004_auth", "005_workspaces"]) {
         const sql = await readFile(new URL(`../../../infra/db/${name}.sql`, import.meta.url), "utf8");
         await pool.query(sql);
       }
@@ -57,7 +57,7 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
       });
 
       const { rows: [server] } = await pool.query(
-        "INSERT INTO servers (name, api_key_prefix, api_key_hash) VALUES ('settings','qa','qa') RETURNING id",
+        "INSERT INTO servers (name, api_key_prefix, api_key_hash,workspace_id) SELECT 'settings','qa','qa',id FROM users WHERE email=$1 RETURNING id", [email],
       );
       await pool.query("INSERT INTO metrics (server_id, ts, cpu_pct) VALUES ($1, now(), 70), ($1, now() - interval '10 seconds', 70)", [server.id]);
       await runAlertCycle();

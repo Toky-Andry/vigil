@@ -43,7 +43,7 @@ test("Une déconnexion ou une expiration ferme la session HTTP et son flux en di
       }
       const socket = await app.injectWS("/ws", { headers });
       // Attendre un événement reçu garantit que le flux est déjà abonné.
-      const timer = setInterval(() => publish({ type: "metric", server_id: "fixture" }), 20);
+      const timer = setInterval(() => publish({ type: "metric", server_id: "fixture" }, user.id), 20);
       try {
         await once(socket, "message", { signal: AbortSignal.timeout(5000) });
         const closed = once(socket, "close", { signal: AbortSignal.timeout(5000) });
