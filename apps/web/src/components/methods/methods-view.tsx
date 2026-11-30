@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Activity, Clock3, Database, RefreshCw, ShieldAlert, TreeDeciduous } from "lucide-react";
+import { fetchServers, type ServerSummary } from "@/lib/api";
+import { fetchAlertRules, type AlertRule } from "@/lib/settings-api";
+import { ExperimentPanel, scenarioLabels } from "./experiment-panel";
 import {
+  fetchActiveTrials,
+  type ActiveTrial,
   fetchMethodsSummary,
   type DetectionMethodKey,
   type MethodEvaluation,
@@ -27,7 +32,7 @@ const METHOD_INFO: {
     icon: ShieldAlert,
     description: "Compare directement chaque mesure à des limites configurées.",
     behavior: "Une règle se déclenche quand toutes les mesures de sa fenêtre dépassent le seuil et que la couverture attendue est suffisante.",
-    configuration: ["CPU > 85 % pendant 300 s", "RAM > 90 % pendant 300 s", "Disque > 90 % pendant 600 s"],
+    configuration: [],
   },
   {
     key: "ewma",
@@ -49,15 +54,19 @@ const METHOD_INFO: {
     behavior: "Le modèle apprend les mesures normales et analyse CPU, RAM, disque, charge système et réseau. L’incident se résout après cinq mesures normales.",
     configuration: ["Au moins 100 mesures normales", "150 arbres · contamination : 1 %", "Jusqu’aux 2 000 mesures normales récentes"],
   },
+  {
+    key: "heartbeat",
+    title: "Heartbeat",
+    kind: "Disponibilité de l’agent · API Node",
+    color: "text-primary",
+    icon: Activity,
+    description: "Surveille le temps écoulé depuis le dernier contact de l’agent.",
+    behavior: "L’incident s’ouvre après plus de 60 secondes de silence et se résout quand les mesures reprennent.",
+    configuration: ["Vérification toutes les 10 secondes"],
+  },
 ];
 
-const SCENARIO_LABELS: Record<string, string> = {
-  cpu: "Surcharge CPU",
-  memory: "Pression mémoire",
-  disk: "Remplissage disque",
-  agent_offline: "Agent interrompu",
-  other: "Autre scénario",
-};
+const metricLabels: Record<string, string> = { cpu_pct: "CPU", ram_pct: "RAM", disk_pct: "Disque" };
 
 function percent(value: number | null): string {
   return value === null ? "—" : `${(value * 100).toFixed(1)} %`;
@@ -79,18 +88,18 @@ function periodLabel(summary: MethodsSummary): string {
 function MethodCard({
   item,
   stats,
-  experimentCount,
+  rules,
 }: {
   item: (typeof METHOD_INFO)[number];
   stats: MethodEvaluation;
-  experimentCount: number;
+  rules: AlertRule[];
 }) {
   const Icon = item.icon;
   const values = [
     { label: "Rappel événementiel", value: percent(stats.recall) },
     { label: "Précision événementielle", value: percent(stats.event_precision) },
     { label: "Délai moyen", value: metric(stats.mean_detection_delay_s, "s") },
-    { label: "Fausses alertes / jour", value: metric(stats.false_alerts_per_day, "/j") },
+    { label: "Incidents non attribués / jour-serveur", value: metric(stats.false_alerts_per_day, "/j") },
   ];
 
   return (
@@ -104,7 +113,7 @@ function MethodCard({
           </div>
         </div>
         <span className="rounded border border-border px-2 py-1 font-mono text-[10px] text-muted">
-          {stats.detected_experiments}/{experimentCount} essais
+          {stats.detected_experiments}/{stats.eligible_experiments} essais
         </span>
       </div>
 
@@ -121,8 +130,11 @@ function MethodCard({
       </div>
 
       <div className="mt-5 border-t border-border pt-4">
-        <p className="text-xs font-semibold">Réglages actuels</p>
+        <p className="text-xs font-semibold">{item.key === "static" ? "Règles actives" : "Paramètres par défaut"}</p>
         <ul className="mt-2 space-y-1.5 text-xs text-muted">
+          {item.key === "static" && (rules.length ? rules.map((r) => (
+            <li key={r.id}>• {metricLabels[r.metric] ?? r.metric} {r.operator} {r.threshold} % pendant {r.duration_s} s</li>
+          )) : <li>Aucune règle active</li>)}
           {item.configuration.map((line) => <li key={line}>• {line}</li>)}
         </ul>
       </div>
@@ -131,16 +143,19 @@ function MethodCard({
 }
 
 export function MethodsView() {
-  const [summary, setSummary] = useState<MethodsSummary | null>(null);
+  const [data, setData] = useState<{ summary: MethodsSummary; servers: ServerSummary[]; active: ActiveTrial[]; rules: AlertRule[] } | null>(null);
+  const summary = data?.summary;
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const reload = useCallback(() => setRefresh((current) => current + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchMethodsSummary(controller.signal)
-      .then((result) => {
-        setSummary(result);
+    const signal = controller.signal;
+    Promise.all([fetchMethodsSummary(signal), fetchServers(signal), fetchActiveTrials(signal), fetchAlertRules(signal)])
+      .then(([summary, servers, active, rules]) => {
+        if (signal.aborted) return;
+        setData({ summary, servers, active, rules });
         setError(null);
       })
       .catch((cause: unknown) => {
@@ -170,6 +185,8 @@ export function MethodsView() {
         </button>
       </div>
 
+      {data && <ExperimentPanel servers={data.servers} active={data.active} reload={reload} />}
+
       {summary && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
           <div className="flex items-center gap-3">
@@ -189,7 +206,7 @@ export function MethodsView() {
         </div>
       )}
 
-      {error && !summary && (
+      {error && (
         <p className="mt-6 rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-danger">
           Impossible de charger les résultats : {error}
         </p>
@@ -209,19 +226,19 @@ export function MethodsView() {
         <div className="mt-4 flex items-start gap-2 text-xs leading-5 text-muted">
           <Clock3 size={14} className="mt-0.5 shrink-0" />
           <p>
-            Ces mesures sont descriptives. Avec peu d’expériences ou une période courte, précision et fausses alertes par jour restent préliminaires; elles ne constituent pas une validation statistique.
+            Le rappel porte sur les essais applicables à chaque méthode. Pour un arrêt de l’agent, seul Heartbeat est évalué. Une alerte système Isolation Forest indique une anomalie multivariée sur le serveur.
           </p>
         </div>
       )}
 
       {summary && (
-        <div className="mt-5 grid gap-4 xl:grid-cols-3">
+        <div className="mt-5 grid gap-4 xl:grid-cols-2">
           {METHOD_INFO.map((item) => (
             <MethodCard
               key={item.key}
               item={item}
               stats={summary.methods[item.key]}
-              experimentCount={summary.experiment_count}
+              rules={data.rules}
             />
           ))}
         </div>
@@ -245,16 +262,17 @@ export function MethodsView() {
                   <th className="px-3 py-3 font-medium">Seuils fixes</th>
                   <th className="px-3 py-3 font-medium">EWMA</th>
                   <th className="px-3 py-3 font-medium">Isolation Forest</th>
+                  <th className="px-3 py-3 font-medium">Heartbeat</th>
                 </tr>
               </thead>
               <tbody>
                 {summary.scenarios.map((scenario) => (
                   <tr key={scenario.scenario} className="border-b border-border last:border-0">
-                    <td className="px-3 py-3 font-medium">{SCENARIO_LABELS[scenario.scenario] ?? scenario.scenario}</td>
+                    <td className="px-3 py-3 font-medium">{scenarioLabels[scenario.scenario] ?? scenario.scenario}</td>
                     <td className="px-3 py-3 font-mono text-muted">{scenario.experiment_count}</td>
                     {METHOD_INFO.map((method) => (
                       <td key={method.key} className="px-3 py-3 font-mono">
-                        {scenario.methods[method.key]}/{scenario.experiment_count}
+                        {scenario.methods[method.key] === null ? "—" : `${scenario.methods[method.key]}/${scenario.experiment_count}`}
                       </td>
                     ))}
                   </tr>
@@ -268,7 +286,7 @@ export function MethodsView() {
       {summary && (
         <p className="mt-4 text-xs text-muted">
           <Activity size={13} className="mr-1 inline" />
-          Rappel = expériences avec détection / expériences terminées. Précision événementielle = détections dans les fenêtres / incidents de la période.
+          La précision mesure la part des incidents attribués à un essai du même serveur, pour la métrique attendue ou le signal système d’Isolation Forest. Les incidents non attribués sont comptés entre le premier et le dernier essai applicable de chaque serveur. Un tiret indique une mesure indisponible ou sans objet.
         </p>
       )}
     </>

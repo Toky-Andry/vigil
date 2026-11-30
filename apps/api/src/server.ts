@@ -6,6 +6,7 @@ import { config, corsOrigins } from "./config.js";
 import { pool } from "./db.js";
 import { incidentRoutes } from "./routes/incidents.js";
 import { evaluationRoutes } from "./routes/evaluation.js";
+import { experimentRoutes } from "./routes/experiments.js";
 import { ingestRoutes } from "./routes/ingest.js";
 import { serverRoutes } from "./routes/servers.js";
 import { streamRoutes } from "./routes/stream.js";
@@ -35,6 +36,7 @@ await app.register(async (dashboard) => {
   await dashboard.register(serverRoutes);
   await dashboard.register(incidentRoutes);
   await dashboard.register(evaluationRoutes);
+  await dashboard.register(experimentRoutes);
   await dashboard.register(settingsRoutes);
 }, { prefix: "/api/v1" });
 await app.register(streamRoutes);

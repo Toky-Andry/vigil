@@ -4,6 +4,8 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { openIncident, resolveIncident } from "../alerts/incidents.js";
 import { pool } from "../db.js";
+import { experimentRoutes } from "./experiments.js";
+import { evaluationRoutes } from "./evaluation.js";
 
 const Metric = z.enum(["cpu_pct", "ram_pct", "disk_pct", "system"]);
 const Anomaly = z.object({
@@ -12,10 +14,6 @@ const Anomaly = z.object({
   metric: Metric,
   severity: z.enum(["warning", "critical"]).default("warning"),
   message: z.string().min(1).max(500),
-});
-const Experiment = z.object({
-  server_id: z.string().uuid(),
-  scenario: z.enum(["cpu", "memory", "disk", "agent_offline", "other"]),
 });
 const Since = z.object({ since: z.coerce.date().optional() });
 
@@ -79,29 +77,8 @@ export async function internalRoutes(app: FastifyInstance) {
     return { ok: true, resolved };
   });
 
-  app.post("/experiments", async (req, reply) => {
-    const parsed = Experiment.safeParse(req.body);
-    if (!parsed.success) return reply.code(400).send({ error: "invalid_body" });
-    const { rows } = await pool.query(
-      `INSERT INTO experiments (server_id, scenario, injected_at)
-       VALUES ($1, $2, now()) RETURNING id, server_id, scenario, injected_at`,
-      [parsed.data.server_id, parsed.data.scenario],
-    );
-    return reply.code(201).send(rows[0]);
-  });
-
-  app.post("/experiments/:id/end", async (req, reply) => {
-    const params = z.object({ id: z.string().uuid() }).safeParse(req.params);
-    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
-    const { rows } = await pool.query(
-      `UPDATE experiments SET ended_at = now()
-       WHERE id = $1 AND ended_at IS NULL
-       RETURNING id, server_id, scenario, injected_at, ended_at`,
-      [params.data.id],
-    );
-    if (!rows.length) return reply.code(404).send({ error: "experiment_not_found" });
-    return rows[0];
-  });
+  await app.register(experimentRoutes);
+  await app.register(evaluationRoutes);
 
   app.get("/evaluation-data", async () => {
     const [experiments, incidents] = await Promise.all([
@@ -111,7 +88,7 @@ export async function internalRoutes(app: FastifyInstance) {
       ),
       pool.query(
         `SELECT server_id, method, metric, detected_at, resolved_at, status
-         FROM incidents WHERE method IN ('static', 'ewma', 'iforest')
+         FROM incidents WHERE method IN ('static', 'ewma', 'iforest', 'heartbeat')
          ORDER BY detected_at`,
       ),
     ]);

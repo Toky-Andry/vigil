@@ -9,22 +9,18 @@ Depuis `D:\dev\vigil` :
 ```powershell
 python -m venv services\anomaly\.venv
 services\anomaly\.venv\Scripts\python -m pip install -r services\anomaly\requirements.txt
-$token = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-$env:VIGIL_INTERNAL_TOKEN = $token
-$token
 ```
 
-Copiez la valeur affichée et configurez-la dans les deux terminaux avant de démarrer chaque processus. Dans le terminal de l'API :
+Configurez le jeton interne dans `apps/api/.env` en suivant l’étape 8 du [README](../../README.md). Dans le terminal de l’API :
 
 ```powershell
 cd apps\api
 npm run dev
 ```
 
-Dans un second terminal, définissez **la même valeur** de `VIGIL_INTERNAL_TOKEN`, puis :
+Dans un autre terminal, lancez le service Python. Il lit le jeton local dans le même fichier que l’API. Une variable d’environnement explicite a priorité.
 
 ```powershell
-$env:VIGIL_INTERNAL_TOKEN = "<collez ici la valeur affichée>"
 cd D:\dev\vigil
 services\anomaly\.venv\Scripts\python services\anomaly\anomaly_service.py
 ```
@@ -40,7 +36,18 @@ Ces paramètres sont des valeurs de départ pour l'étude, pas des seuils scient
 
 ## Enregistrer une expérience
 
-Connectez-vous au site, ouvrez **Servers** puis la fiche du serveur à tester. Copiez son UUID à la fin de l’adresse `/servers/<uuid>`. Démarrez l’expérience avant la charge.
+Dans **Detection methods**, sélectionnez un serveur en ligne et un scénario. Cliquez sur **Démarrer l’essai** juste avant l’injection, puis sur **Terminer l’essai** au moment où elle prend fin. L’essai en cours reste accessible après rechargement du site. Un seul essai peut démarrer à la fois sur un serveur.
+
+Pour les essais physiques du rapport, notez le matériel, les réglages, la charge réellement atteinte et l’heure de début et de fin. Attendez au moins 100 mesures normales avec les paramètres Python par défaut et la résolution des incidents précédents. Répétez chaque scénario au moins trois fois dans des conditions comparables, en gardant des périodes de fonctionnement normal entre les essais.
+
+| Scénario | Injection sur le serveur de test | Observation |
+| --- | --- | --- |
+| CPU | Lancez une tâche de calcul bornée en durée. Maintenez la charge au-delà de la fenêtre CPU affichée sur le site pour tester le seuil fixe. | Pourcentage CPU et durée du dépassement. |
+| RAM | Sur une VM de test à mémoire limitée, utilisez une tâche dont le budget mémoire est connu. Choisissez un seuil compatible avec ce budget. | Pourcentage de RAM pendant toute la fenêtre configurée. |
+| Disque | Configurez `VIGIL_DISK_MOUNT` sur un petit volume de test dédié. Vérifiez le point de montage et le pourcentage dans Vigil avant d’y copier un fichier de taille connue. | Occupation du volume et durée au-dessus du seuil. Retirez le fichier après l’essai. |
+| Agent interrompu | Après une mesure reçue, démarrez l’essai, arrêtez l’agent avec `Ctrl+C`, attendez 90 s, terminez l’essai et relancez l’agent. | Incident Heartbeat et retour en ligne après réception d’une nouvelle mesure. |
+
+Pour piloter les mêmes essais en ligne de commande, ouvrez la fiche du serveur dans **Servers** et copiez son UUID à la fin de l’adresse `/servers/<uuid>`.
 
 ```powershell
 $serverId = Read-Host "UUID du serveur"
@@ -48,7 +55,7 @@ $exp = & services\anomaly\.venv\Scripts\python services\anomaly\experiment.py st
 $exp.id
 ```
 
-Pour un test CPU de 45 secondes sur la machine surveillée, lancez une charge bornée sur ses cœurs :
+Pour explorer la réponse à une pointe CPU de 45 secondes sur le PC de test, lancez cette charge bornée. Pour une comparaison avec les seuils fixes, choisissez une durée supérieure à la fenêtre CPU configurée.
 
 ```powershell
 $jobs = 1..([Environment]::ProcessorCount) | ForEach-Object {
@@ -80,7 +87,34 @@ services\anomaly\.venv\Scripts\python services\anomaly\evaluate.py
 services\anomaly\.venv\Scripts\python services\anomaly\evaluate.py --format json
 ```
 
-Le rappel est la part d'expériences avec au moins une détection pendant la fenêtre injectée. La précision événementielle compte les incidents détectés dans ces fenêtres parmi les incidents de la période expérimentale. Les fausses alertes par jour ne comptent que les incidents hors fenêtres, entre la première injection et la dernière fin. Le délai moyen est calculé pour la première alerte de chaque expérience détectée. L'évaluation compare les seuils fixes, EWMA et Isolation Forest. Cette mesure événementielle est utile pour comparer les méthodes, mais ne remplace pas une évaluation point par point avec des étiquettes par mesure.
+Le site et la commande utilisent le même calcul. Une ouverture d’incident est attribuée à un essai terminé du même serveur dont la fenêtre contient cette ouverture. Les seuils fixes et EWMA doivent aussi correspondre à la métrique injectée. Isolation Forest produit un signal système multivarié. Heartbeat est évalué sur les interruptions d’agent. Les essais historiques `other` restent visibles et sont exclus des scores. Si deux essais compatibles se chevauchent, l’ouverture est attribuée au début le plus récent.
+
+Le rappel divise le nombre d’essais détectés par le nombre d’essais applicables à la méthode. Le délai part du début déclaré et s’arrête au premier incident attribué. La précision divise les ouvertures attribuées par toutes les ouvertures de cette méthode entre le début du premier essai applicable et la fin du dernier sur chaque serveur. Le taux d’incidents non attribués utilise la somme de ces durées en jours-serveur. Sur une machine réelle, une alerte non attribuée peut correspondre à une autre panne. Une précision sans incident ou un délai sans détection apparaît sous forme de tiret.
+
+## Rejouer la campagne synthétique
+
+Depuis la racine avec PostgreSQL démarré et les dépendances API et Python installées, lancez :
+
+```powershell
+npm --prefix apps/api run experiment:replay
+```
+
+La commande copie les règles actives dans un schéma PostgreSQL temporaire, y rejoue les mesures avec l’horloge simulée, affiche les résultats JSON puis supprime ce schéma. Elle exécute le moteur de seuils et Heartbeat de l’API ainsi que les détecteurs Python de Vigil. Les résultats du site restent ceux des essais enregistrés sur les serveurs réels.
+
+Trois séries pseudo-aléatoires (graines 41, 42 et 43) représentent trois serveurs. Chaque série commence avec 120 mesures normales aux paramètres par défaut. Toutes les 10 s, on génère une mesure. Le CPU normal varie entre 9 et 24 %, la RAM entre 63 et 67 % et le disque entre 39 et 39,2 %. Pendant chaque injection de charge, la seule métrique ciblée monte entre 94 et 98 %. Les fenêtres CPU et RAM durent 370 s, la fenêtre disque 670 s et l’arrêt d’agent 90 s. Les débuts des scénarios suivants sont espacés de 180 s de la fin du précédent. Le délai utilise l’horloge simulée, avec mesure et évaluation au même instant.
+
+### Résultats du 30 novembre 2026
+
+Règles du site lors de l’exécution : CPU > 85 % sur 310 s, RAM > 90 % sur 300 s et disque > 90 % sur 600 s. Les trois méthodes ont détecté chacun des trois essais de chaque charge. Heartbeat a détecté les trois interruptions.
+
+| Méthode | Essais détectés | Délai moyen | Incidents attribués / observés |
+| --- | ---: | ---: | ---: |
+| Seuils fixes | 9/9 | 403,3 s | 9/9 |
+| EWMA | 9/9 | 0 s (première mesure injectée) | 9/9 |
+| Isolation Forest | 9/9 | 102,2 s | 21/25 |
+| Heartbeat | 3/3 | 70 s | 3/3 |
+
+Plusieurs incidents système peuvent s’ouvrir au cours du même essai. Les fenêtres de cette simulation totalisent peu de temps d’observation et les charges sont franches. La latence réseau, le décalage du cycle Python et les fluctuations de charge du second PC seront mesurés lors des essais physiques.
 
 Tests unitaires : `services\anomaly\.venv\Scripts\python -m unittest discover -s services\anomaly`.
 

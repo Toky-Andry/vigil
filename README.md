@@ -128,11 +128,10 @@ Les lignes `ok cpu=... ram=... disk=...` confirment l'envoi des mesures.
 ```powershell
 cd D:\dev\vigil
 $env:VIGIL_API_URL = "http://127.0.0.1:4000"
-$env:VIGIL_INTERNAL_TOKEN = "COLLEZ_ICI_LE_MEME_JETON_QUE_DANS_apps_api_.env"
 & .\services\anomaly\.venv\Scripts\python.exe .\services\anomaly\anomaly_service.py
 ```
 
-Ce terminal doit utiliser le même jeton que l'API. Une fois ce terminal fermé, cette variable disparaît. Ne collez jamais le vrai jeton dans un ticket ou une conversation.
+En local, le service lit le jeton interne dans `apps/api/.env`. Une variable d’environnement `VIGIL_INTERNAL_TOKEN` définie explicitement a priorité.
 
 **Terminal 4 — site web** :
 
@@ -175,7 +174,9 @@ cd D:\dev\vigil
 & .\services\anomaly\.venv\Scripts\python.exe -m unittest discover -s services\anomaly
 ```
 
-Les tests de panne manuels et le calcul détaillé des résultats sont décrits dans [services/anomaly/README.md](services/anomaly/README.md). Une expérience ne crée pas elle-même une panne : commencez-la avant de lancer une charge contrôlée, puis terminez-la après.
+Dans **Detection methods**, choisissez le serveur et le scénario, puis cliquez sur **Démarrer l’essai** juste avant l’injection. Cliquez sur **Terminer l’essai** à la fin de l’injection. Le tableau compte les détections CPU, RAM et disque pour les trois méthodes, et les interruptions d’agent pour Heartbeat.
+
+Pour rejouer douze essais synthétiques dans un schéma PostgreSQL temporaire, lancez `npm --prefix apps/api run experiment:replay`. Le protocole, les résultats mesurés et les commandes d’export figurent dans le [guide des expériences](services/anomaly/README.md).
 
 ## Fichiers locaux et secrets
 

@@ -8,6 +8,7 @@ import os
 import sys
 
 import httpx
+from local_config import internal_token
 
 
 def main() -> None:
@@ -19,7 +20,7 @@ def main() -> None:
     args = parser.parse_args()
 
     api = os.getenv("VIGIL_API_URL", "http://127.0.0.1:4000").rstrip("/")
-    token = os.getenv("VIGIL_INTERNAL_TOKEN", "")
+    token = internal_token()
     if len(token) < 32:
         parser.error("VIGIL_INTERNAL_TOKEN doit contenir au moins 32 caractères")
     headers = {"x-vigil-internal-token": token}

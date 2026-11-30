@@ -1,135 +1,96 @@
 import type { FastifyInstance } from "fastify";
 import { pool } from "../db.js";
 
-const METHODS = ["static", "ewma", "iforest"] as const;
+const METHODS = ["static", "ewma", "iforest", "heartbeat"] as const;
 type Method = (typeof METHODS)[number];
-type ExperimentRow = {
-  id: string;
-  scenario: string;
-  injected_at: Date | string;
-  ended_at: Date | string;
-};
-type DetectionRow = {
-  method: Method;
-  detected_at: Date | string;
-};
+const scenarioMetrics = new Map([["cpu", "cpu_pct"], ["memory", "ram_pct"], ["disk", "disk_pct"]]);
+type Trial = { id: string; server_id: string; scenario: string; injected_at: Date; ended_at: Date };
+type Incident = { server_id: string; method: Method; metric: string | null; detected_at: Date };
 
-function millis(value: Date | string): number {
-  return new Date(value).getTime();
+function eligible(method: Method, scenario: string) {
+  return method === "heartbeat" ? scenario === "agent_offline" : scenarioMetrics.has(scenario);
+}
+
+function matchesMetric(incident: Incident, scenario: string) {
+  if (incident.method === "heartbeat") return incident.metric === null;
+  if (incident.method === "iforest") return incident.metric === "system";
+  return incident.metric === scenarioMetrics.get(scenario);
+}
+
+export function summarizeExperiments(trials: Trial[], incidents: Incident[]) {
+  const scenarios = [...new Set(trials.map((trial) => trial.scenario))].map((scenario) => ({
+    scenario,
+    experiment_count: trials.filter((trial) => trial.scenario === scenario).length,
+    methods: {} as Record<Method, number | null>,
+  }));
+  const methods = Object.fromEntries(METHODS.map((method) => {
+    const candidates = trials.filter((trial) => eligible(method, trial.scenario))
+      .sort((a, b) => +b.injected_at - +a.injected_at || a.id.localeCompare(b.id));
+    const servers = new Map<string, { start: number; end: number; trials: Trial[] }>();
+    for (const trial of candidates) {
+      const server = servers.get(trial.server_id) ?? { start: Infinity, end: -Infinity, trials: [] };
+      server.start = Math.min(server.start, +trial.injected_at);
+      server.end = Math.max(server.end, +trial.ended_at);
+      server.trials.push(trial);
+      servers.set(trial.server_id, server);
+    }
+    const delays = new Map<string, number>();
+    let events = 0;
+    let matched = 0;
+    for (const incident of incidents) {
+      if (incident.method !== method) continue;
+      const server = servers.get(incident.server_id);
+      const at = +incident.detected_at;
+      if (!server || at < server.start || at > server.end) continue;
+      events++;
+      const trial = server.trials.find((item) =>
+        +item.injected_at <= at && at <= +item.ended_at && matchesMetric(incident, item.scenario));
+      if (!trial) continue;
+      matched++;
+      const delay = (at - +trial.injected_at) / 1000;
+      delays.set(trial.id, Math.min(delays.get(trial.id) ?? Infinity, delay));
+    }
+    for (const row of scenarios) {
+      row.methods[method] = eligible(method, row.scenario)
+        ? candidates.filter((trial) => trial.scenario === row.scenario && delays.has(trial.id)).length : null;
+    }
+    const days = [...servers.values()].reduce((sum, server) => sum + (server.end - server.start) / 86_400_000, 0);
+    return [method, {
+      eligible_experiments: candidates.length,
+      detected_experiments: delays.size,
+      detections_in_windows: matched,
+      all_incidents_in_period: events,
+      observed_days: days,
+      recall: candidates.length ? delays.size / candidates.length : null,
+      event_precision: events ? matched / events : null,
+      false_alerts_per_day: days ? (events - matched) / days : null,
+      mean_detection_delay_s: delays.size ? [...delays.values()].reduce((sum, delay) => sum + delay, 0) / delays.size : null,
+    }];
+  }));
+  const start = trials.reduce((min, trial) => Math.min(min, +trial.injected_at), Infinity);
+  const end = trials.reduce((max, trial) => Math.max(max, +trial.ended_at), -Infinity);
+  return {
+    experiment_count: trials.length,
+    period: trials.length ? { from: new Date(start), to: new Date(end), days: (end - start) / 86_400_000 } : null,
+    methods, scenarios,
+  };
+}
+
+export async function evaluationSummary() {
+  const trials = await pool.query<Trial>(
+    "SELECT id, server_id, scenario, injected_at, ended_at FROM experiments WHERE ended_at IS NOT NULL ORDER BY injected_at, id",
+  );
+  if (!trials.rowCount) return summarizeExperiments([], []);
+  const incidents = await pool.query<Incident>(
+    `SELECT i.server_id, i.method, i.metric, i.detected_at FROM incidents i
+     JOIN (SELECT server_id, min(injected_at) AS first_start, max(ended_at) AS last_end
+           FROM experiments WHERE id = ANY($1::uuid[]) GROUP BY server_id) p USING (server_id)
+     WHERE i.detected_at BETWEEN p.first_start AND p.last_end AND i.method = ANY($2::text[])`,
+    [trials.rows.map((trial) => trial.id), METHODS],
+  );
+  return summarizeExperiments(trials.rows, incidents.rows);
 }
 
 export async function evaluationRoutes(app: FastifyInstance) {
-  app.get("/evaluations/summary", async () => {
-    const [experimentResult, incidentResult] = await Promise.all([
-      pool.query<ExperimentRow>(
-        `SELECT id, scenario, injected_at, ended_at
-         FROM experiments WHERE ended_at IS NOT NULL ORDER BY injected_at`,
-      ),
-      pool.query<DetectionRow>(
-        `SELECT method, detected_at FROM incidents
-         WHERE method IN ('static', 'ewma', 'iforest') ORDER BY detected_at`,
-      ),
-    ]);
-
-    const experiments = experimentResult.rows;
-    if (experiments.length === 0) {
-      return {
-        experiment_count: 0,
-        period: null,
-        methods: Object.fromEntries(METHODS.map((method) => [method, {
-          detections_in_windows: 0,
-          detected_experiments: 0,
-          recall: null,
-          event_precision: null,
-          false_alerts_per_day: null,
-          mean_detection_delay_s: null,
-        }])),
-        scenarios: [],
-      };
-    }
-
-    const windows = experiments.map((experiment) => ({
-      scenario: experiment.scenario,
-      start: millis(experiment.injected_at),
-      end: millis(experiment.ended_at),
-    }));
-    const periodStart = Math.min(...windows.map((window) => window.start));
-    const periodEnd = Math.max(...windows.map((window) => window.end));
-    const periodDays = Math.max((periodEnd - periodStart) / 86_400_000, 1 / 1440);
-    const matches = Object.fromEntries(METHODS.map((method) => [method, {
-      trueEvents: 0,
-      falseEvents: 0,
-      detectedExperiments: new Set<number>(),
-      delays: new Map<number, number>(),
-    }])) as Record<Method, {
-      trueEvents: number;
-      falseEvents: number;
-      detectedExperiments: Set<number>;
-      delays: Map<number, number>;
-    }>;
-
-    for (const incident of incidentResult.rows) {
-      const detectedAt = millis(incident.detected_at);
-      if (detectedAt < periodStart || detectedAt > periodEnd) continue;
-      const inside = windows
-        .map((window, index) => ({ window, index }))
-        .filter(({ window }) => detectedAt >= window.start && detectedAt <= window.end)
-        .sort((a, b) =>
-          Math.abs(detectedAt - a.window.start) - Math.abs(detectedAt - b.window.start),
-        )[0];
-      if (!inside) {
-        matches[incident.method].falseEvents += 1;
-        continue;
-      }
-
-      const methodMatches = matches[incident.method];
-      methodMatches.trueEvents += 1;
-      methodMatches.detectedExperiments.add(inside.index);
-      const delay = (detectedAt - inside.window.start) / 1000;
-      const previous = methodMatches.delays.get(inside.index);
-      if (previous === undefined || delay < previous) methodMatches.delays.set(inside.index, delay);
-    }
-
-    const methods = Object.fromEntries(METHODS.map((method) => {
-      const value = matches[method];
-      const totalEvents = value.trueEvents + value.falseEvents;
-      const delays = [...value.delays.values()];
-      return [method, {
-        detections_in_windows: value.trueEvents,
-        detected_experiments: value.detectedExperiments.size,
-        recall: value.detectedExperiments.size / experiments.length,
-        event_precision: totalEvents === 0 ? 0 : value.trueEvents / totalEvents,
-        false_alerts_per_day: value.falseEvents / periodDays,
-        mean_detection_delay_s: delays.length
-          ? delays.reduce((sum, delay) => sum + delay, 0) / delays.length
-          : null,
-      }];
-    }));
-
-    const scenarios = [...new Set(windows.map((window) => window.scenario))].map((scenario) => {
-      const indices = windows
-        .map((window, index) => ({ window, index }))
-        .filter(({ window }) => window.scenario === scenario)
-        .map(({ index }) => index);
-      return {
-        scenario,
-        experiment_count: indices.length,
-        methods: Object.fromEntries(METHODS.map((method) => [
-          method,
-          indices.filter((index) => matches[method].detectedExperiments.has(index)).length,
-        ])),
-      };
-    });
-
-    return {
-      experiment_count: experiments.length,
-      period: {
-        from: new Date(periodStart).toISOString(),
-        to: new Date(periodEnd).toISOString(),
-        days: periodDays,
-      },
-      methods,
-      scenarios,
-    };
-  });
+  app.get("/evaluations/summary", evaluationSummary);
 }

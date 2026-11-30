@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 import numpy as np
 from sklearn.ensemble import IsolationForest
+from local_config import internal_token
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
@@ -19,7 +20,6 @@ logging.basicConfig(
 log = logging.getLogger("vigil-anomaly")
 
 API_URL = os.getenv("VIGIL_API_URL", "http://127.0.0.1:4000").rstrip("/")
-TOKEN = os.getenv("VIGIL_INTERNAL_TOKEN", "")
 POLL_SECONDS = max(2, int(os.getenv("VIGIL_POLL_SECONDS", "10")))
 HISTORY_DAYS = max(1, int(os.getenv("VIGIL_HISTORY_DAYS", "7")))
 WARMUP_POINTS = max(10, int(os.getenv("VIGIL_WARMUP_POINTS", "30")))
@@ -179,9 +179,10 @@ async def process_row(client: httpx.AsyncClient, row: dict[str, Any], detect: bo
 
 
 async def run() -> None:
-    if len(TOKEN) < 32:
+    token = internal_token()
+    if len(token) < 32:
         raise RuntimeError("VIGIL_INTERNAL_TOKEN doit contenir au moins 32 caractères")
-    headers = {"x-vigil-internal-token": TOKEN}
+    headers = {"x-vigil-internal-token": token}
     timeout = httpx.Timeout(10.0, connect=5.0)
     async with httpx.AsyncClient(headers=headers, timeout=timeout) as client:
         # Use a bounded recent history for warm-up; historical anomalies are not replayed.
