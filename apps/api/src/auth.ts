@@ -1,0 +1,100 @@
+import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { promisify } from "node:util";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { pool } from "./db.js";
+
+const scrypt = promisify(scryptCallback);
+const COOKIE_NAME = "vigil_session";
+const SESSION_DAYS = 7;
+const sessionEnds = new EventEmitter();
+const cookieAttributes = `Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
+
+export const loginCredentials = z.object({
+  email: z.string().trim().email().max(254).toLowerCase(),
+  password: z.string().min(1).max(256),
+});
+export const adminCredentials = loginCredentials.extend({ password: loginCredentials.shape.password.min(12) });
+
+type Session = { id: string; email: string; expires_at: Date };
+
+function cookieValue(header: string | undefined, name: string): string | null {
+  if (!header) return null;
+  const prefix = `${name}=`;
+  const item = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(prefix));
+  if (!item) return null;
+  try {
+    return decodeURIComponent(item.slice(prefix.length));
+  } catch {
+    return null;
+  }
+}
+
+function tokenHash(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  const key = await scrypt(password, salt, 64) as Buffer;
+  return `scrypt$${salt}$${key.toString("hex")}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [algorithm, salt, expected] = stored.split("$");
+  if (algorithm !== "scrypt" || !salt || !expected) return false;
+  const actual = await scrypt(password, salt, 64) as Buffer;
+  const wanted = Buffer.from(expected, "hex");
+  return wanted.length === actual.length && timingSafeEqual(wanted, actual);
+}
+
+export function sessionKey(req: FastifyRequest): string | null {
+  const token = cookieValue(req.headers.cookie, COOKIE_NAME);
+  return token ? tokenHash(token) : null;
+}
+
+export async function findSession(key: string | null): Promise<Session | null> {
+  if (!key) return null;
+  const { rows } = await pool.query<Session>(
+    `SELECT u.id, u.email, s.expires_at
+     FROM user_sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = $1 AND s.expires_at > now()`,
+    [key],
+  );
+  return rows[0] ?? null;
+}
+
+export async function requireUser(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  reply.header("cache-control", "no-store");
+  if (await findSession(sessionKey(req))) return;
+  await reply.code(401).send({ error: "authentication_required" });
+}
+
+export async function createSession(userId: string, reply: FastifyReply): Promise<void> {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  await pool.query("DELETE FROM user_sessions WHERE expires_at <= now()");
+  await pool.query(
+    "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)",
+    [userId, tokenHash(token), expiresAt],
+  );
+  reply.header(
+    "set-cookie",
+    `${COOKIE_NAME}=${token}; ${cookieAttributes}; Max-Age=${SESSION_DAYS * 86_400}`,
+  );
+}
+
+export function onSessionRevoked(key: string, close: () => void): () => void {
+  sessionEnds.on(key, close);
+  return () => sessionEnds.off(key, close);
+}
+
+export async function destroySession(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const key = sessionKey(req);
+  if (key) {
+    await pool.query("DELETE FROM user_sessions WHERE token_hash = $1", [key]);
+    sessionEnds.emit(key);
+  }
+  reply.header("set-cookie", `${COOKIE_NAME}=; ${cookieAttributes}; Max-Age=0`);
+}

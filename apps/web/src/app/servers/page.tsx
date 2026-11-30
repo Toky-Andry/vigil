@@ -1,9 +1,10 @@
+import { DashboardPage } from "@/components/auth/auth-gate";
 import { ServersView } from "@/components/servers/servers-view";
 
 export default function ServersPage() {
   return (
-    <main className="w-full max-w-7xl p-6">
+    <DashboardPage>
       <ServersView />
-    </main>
+    </DashboardPage>
   );
 }

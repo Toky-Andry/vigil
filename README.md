@@ -35,9 +35,16 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    Get-Content infra\db\001_init.sql | docker exec -i vigil-db psql -U vigil -d vigil
    Get-Content infra\db\002_indexes.sql | docker exec -i vigil-db psql -U vigil -d vigil
    Get-Content infra\db\003_alerts.sql | docker exec -i vigil-db psql -U vigil -d vigil
+   Get-Content infra\db\004_auth.sql | docker exec -i vigil-db psql -U vigil -d vigil
    ```
 
    Ne les rejouez pas sur une base qui contient déjà les tables Vigil.
+
+   Pour une installation Vigil déjà existante, appliquez seulement les nouvelles migrations. Après la mise à jour qui ajoute la connexion, exécutez :
+
+   ```powershell
+   Get-Content infra\db\004_auth.sql | docker exec -i vigil-db psql -U vigil -d vigil
+   ```
 
 4. Installez les dépendances Node, dans chaque dossier :
 
@@ -55,7 +62,24 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    & .\services\anomaly\.venv\Scripts\python.exe -m pip install -r .\services\anomaly\requirements.txt
    ```
 
-6. Créez une clé API pour le serveur surveillé. Cette commande est à faire une fois par serveur :
+6. Créez le premier compte administrateur avec votre adresse e-mail et un mot de passe de 12 à 256 caractères.
+
+   ```powershell
+   $securePassword = Read-Host "Mot de passe administrateur" -AsSecureString
+   $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+   try {
+     $env:VIGIL_ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
+     npm --prefix apps/api run user:create -- admin@example.com
+   } finally {
+     Remove-Item Env:VIGIL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
+     $securePassword.Dispose()
+   }
+   ```
+
+   Remplacez `admin@example.com` par votre adresse e-mail. La commande ne montre pas le mot de passe et ne le met pas dans l’historique PowerShell.
+
+7. Créez une clé API pour le serveur surveillé. Cette commande est à faire une fois par serveur :
 
    ```powershell
    cd apps\api
@@ -64,7 +88,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
    Copiez la clé `vgl...` affichée une seule fois dans `apps\agent\.env`, après `VIGIL_API_KEY=`. Ne la partagez pas et ne la commitez pas. Revenez ensuite à la racine : `cd ..\..`.
 
-7. Générez un jeton interne aléatoire à partager entre l'API et le service Python :
+8. Générez un jeton interne aléatoire à partager entre l'API et le service Python :
 
    ```powershell
    $bytes = New-Object 'System.Byte[]' 32
@@ -118,19 +142,21 @@ npm run dev
 ```
 
 Ouvrez <http://localhost:3000>. Les pages Overview, Servers, Alerts, Incidents et Detection methods utilisent les données de l'API sur le port 4000.
+À la première visite, le site vous redirige vers `http://localhost:3000/login`. Utilisez le compte administrateur créé à l’étape 6. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
 
 ## Vérifier le fonctionnement
 
-Dans un autre terminal PowerShell, vérifiez que l'API répond et qu'elle reçoit le serveur :
+Dans un autre terminal PowerShell, vérifiez que l’API répond.
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:4000/health
-Invoke-RestMethod http://127.0.0.1:4000/api/v1/servers | ConvertTo-Json -Depth 4
 ```
 
-La première commande renvoie `status: ok`. Dans la seconde, le serveur doit passer à `online` après l'envoi des mesures. Sur le site, ouvrez **Detection methods** pour voir le résumé des expériences déjà enregistrées. Les chiffres restent provisoires tant qu'il y a peu d'expériences.
+La commande renvoie `status: ok`. Connectez-vous au site et ouvrez **Servers**. Le serveur doit passer à `online` après l’envoi des mesures. La route `GET /api/v1/servers` exige une session et renvoie HTTP 401 si elle est appelée sans cookie. Ouvrez **Detection methods** pour voir le résumé des expériences déjà enregistrées. Les chiffres restent provisoires tant qu’il y a peu d’expériences.
 
 ## Tests et expériences
+
+Pour tester la fermeture des sessions HTTP et WebSocket, définissez `VIGIL_TEST_DATABASE_URL` vers une base PostgreSQL de test contenant les migrations Vigil. À la racine, lancez `npm --prefix apps/api run test:auth`. Le test crée puis supprime son propre utilisateur.
 
 Tests unitaires Python :
 

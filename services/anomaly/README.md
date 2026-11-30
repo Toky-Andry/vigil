@@ -40,10 +40,10 @@ Ces paramètres sont des valeurs de départ pour l'étude, pas des seuils scient
 
 ## Enregistrer une expérience
 
-Récupérez l'UUID serveur et démarrez une expérience avant la charge. Exemple PowerShell pour un serveur nommé `omen-dev` :
+Connectez-vous au site, ouvrez **Servers** puis la fiche du serveur à tester. Copiez son UUID à la fin de l’adresse `/servers/<uuid>`. Démarrez l’expérience avant la charge.
 
 ```powershell
-$serverId = (Invoke-RestMethod http://127.0.0.1:4000/api/v1/servers | Where-Object name -eq "omen-dev").id
+$serverId = Read-Host "UUID du serveur"
 $exp = & services\anomaly\.venv\Scripts\python services\anomaly\experiment.py start --server $serverId --scenario cpu | ConvertFrom-Json
 $exp.id
 ```

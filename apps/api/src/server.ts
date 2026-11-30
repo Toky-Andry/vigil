@@ -11,6 +11,8 @@ import { serverRoutes } from "./routes/servers.js";
 import { streamRoutes } from "./routes/stream.js";
 import { internalRoutes } from "./routes/internal.js";
 import { settingsRoutes } from "./routes/settings.js";
+import { authRoutes } from "./routes/auth.js";
+import { requireUser } from "./auth.js";
 
 const app = Fastify({ logger: true, bodyLimit: 16 * 1024 });
 
@@ -23,14 +25,18 @@ app.get("/health", async (_req, reply) => {
   }
 });
 
-await app.register(cors, { origin: corsOrigins });
+await app.register(cors, { origin: corsOrigins, credentials: true });
 await app.register(websocket);
 
 await app.register(ingestRoutes, { prefix: "/api/v1" });
-await app.register(serverRoutes, { prefix: "/api/v1" });
-await app.register(incidentRoutes, { prefix: "/api/v1" });
-await app.register(evaluationRoutes, { prefix: "/api/v1" });
-await app.register(settingsRoutes, { prefix: "/api/v1" });
+await app.register(authRoutes, { prefix: "/api/v1" });
+await app.register(async (dashboard) => {
+  dashboard.addHook("onRequest", requireUser);
+  await dashboard.register(serverRoutes);
+  await dashboard.register(incidentRoutes);
+  await dashboard.register(evaluationRoutes);
+  await dashboard.register(settingsRoutes);
+}, { prefix: "/api/v1" });
 await app.register(streamRoutes);
 await app.register(internalRoutes, { prefix: "/internal/v1" });
 

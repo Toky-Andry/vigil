@@ -40,11 +40,15 @@ function connect() {
     notify();
   };
   socket.onmessage = onMessage;
-  socket.onclose = () => {
+  socket.onclose = (event) => {
     socket = null;
     connected = false;
     notify();
     if (listeners.size === 0) return;
+    if (event.code === 1008 && event.reason === "authentication required") {
+      window.location.replace("/login");
+      return;
+    }
     retryTimer = setTimeout(connect, Math.min(MAX_DELAY_MS, 1000 * 2 ** attempt++));
   };
 }

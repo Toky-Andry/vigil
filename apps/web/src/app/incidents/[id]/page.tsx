@@ -1,3 +1,4 @@
+import { DashboardPage } from "@/components/auth/auth-gate";
 import { Suspense } from "react";
 import { IncidentDetailView } from "@/components/incidents/incident-detail-view";
 
@@ -10,7 +11,7 @@ async function IncidentPageContent({ params }: IncidentPageProps) {
 
 export default function IncidentPage({ params }: IncidentPageProps) {
   return (
-    <main className="w-full max-w-7xl p-6">
+    <DashboardPage>
       <Suspense
         fallback={
           <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
@@ -20,6 +21,6 @@ export default function IncidentPage({ params }: IncidentPageProps) {
       >
         <IncidentPageContent params={params} />
       </Suspense>
-    </main>
+    </DashboardPage>
   );
 }

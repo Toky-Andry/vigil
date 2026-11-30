@@ -1,4 +1,4 @@
-import { API_URL } from "./api";
+import { fetchDashboard } from "./api";
 
 export type DetectionMethodKey = "static" | "ewma" | "iforest";
 
@@ -25,10 +25,7 @@ export type MethodsSummary = {
 };
 
 export async function fetchMethodsSummary(signal?: AbortSignal): Promise<MethodsSummary> {
-  const response = await fetch(`${API_URL}/api/v1/evaluations/summary`, {
-    signal,
-    cache: "no-store",
-  });
+  const response = await fetchDashboard("/api/v1/evaluations/summary", signal);
   if (!response.ok) throw new Error(`API ${response.status}`);
   return response.json();
 }

@@ -1,5 +1,11 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
+export async function fetchDashboard(path: string, signal?: AbortSignal): Promise<Response> {
+  const response = await fetch(`${API_URL}${path}`, { signal, cache: "no-store", credentials: "include" });
+  if (response.status === 401 && !signal?.aborted) window.location.replace("/login");
+  return response;
+}
+
 export type Latest = {
   ts: string;
   cpu_pct: number | null;
@@ -21,10 +27,7 @@ export type ServerSummary = {
 };
 
 export async function fetchServers(signal?: AbortSignal): Promise<ServerSummary[]> {
-  const res = await fetch(`${API_URL}/api/v1/servers`, {
-    signal,
-    cache: "no-store",
-  });
+  const res = await fetchDashboard("/api/v1/servers", signal);
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json();
 }
@@ -53,8 +56,7 @@ export async function fetchMetrics(
   range: RangeKey,
   signal?: AbortSignal,
 ): Promise<MetricsResponse> {
-  const url = `${API_URL}/api/v1/servers/${id}/metrics?range=${range}`;
-  const res = await fetch(url, { signal, cache: "no-store" });
+  const res = await fetchDashboard(`/api/v1/servers/${id}/metrics?range=${range}`, signal);
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json();
 }

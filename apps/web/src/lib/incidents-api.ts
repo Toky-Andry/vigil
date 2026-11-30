@@ -1,4 +1,4 @@
-import { API_URL, type MetricPoint } from "./api";
+import { fetchDashboard, type MetricPoint } from "./api";
 
 export type IncidentStatus = "open" | "resolved" | "all";
 
@@ -30,8 +30,7 @@ export async function fetchIncidents(
   signal?: AbortSignal,
   limit = 50,
 ): Promise<Incident[]> {
-  const url = `${API_URL}/api/v1/incidents?status=${status}&limit=${limit}`;
-  const res = await fetch(url, { signal, cache: "no-store" });
+  const res = await fetchDashboard(`/api/v1/incidents?status=${status}&limit=${limit}`, signal);
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json();
 }
@@ -40,10 +39,7 @@ export async function fetchIncidentDetail(
   id: string,
   signal?: AbortSignal,
 ): Promise<IncidentDetail> {
-  const res = await fetch(`${API_URL}/api/v1/incidents/${encodeURIComponent(id)}`, {
-    signal,
-    cache: "no-store",
-  });
+  const res = await fetchDashboard(`/api/v1/incidents/${encodeURIComponent(id)}`, signal);
   if (!res.ok) throw new Error(res.status === 404 ? "Incident introuvable" : `API ${res.status}`);
   return res.json();
 }
