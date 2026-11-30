@@ -1,26 +1,80 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, CircleHelp, RefreshCw, ShieldCheck, SlidersHorizontal } from "lucide-react";
-import { fetchAlertRules, fetchApiHealth, type AlertRule } from "@/lib/settings-api";
+import { CircleHelp, RefreshCw } from "lucide-react";
+import { fetchAlertRules, fetchApiHealth, saveAlertRule, type AlertRule } from "@/lib/settings-api";
 
-const METRICS: Record<string, string> = {
-  cpu_pct: "CPU",
-  ram_pct: "RAM",
-  disk_pct: "Disque",
-};
+const METRICS: Record<string, string> = { cpu_pct: "CPU", ram_pct: "RAM", disk_pct: "Disque" };
+const SEVERITIES = { info: "Information", warning: "Avertissement", critical: "Critique" };
+const INPUT = "mt-1.5 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text focus:border-primary";
+type Edit = Pick<AlertRule, "threshold" | "duration_s" | "severity" | "revision">;
+type SaveState = { id: string; status: "saving" | "saved" } | { id: string; status: "error"; message: string };
 
-const SEVERITIES: Record<AlertRule["severity"], string> = {
-  info: "Information",
-  warning: "Avertissement",
-  critical: "Critique",
-};
+function RuleEditor({ rule, saveState, busy, onSave }: {
+  rule: AlertRule;
+  saveState: SaveState | null;
+  busy: boolean;
+  onSave: (id: string, edit: Edit) => Promise<void>;
+}) {
+  const [threshold, setThreshold] = useState(String(rule.threshold));
+  const [duration, setDuration] = useState(String(rule.duration_s));
+  const [severity, setSeverity] = useState(rule.severity);
+  const metric = METRICS[rule.metric];
+  const dirty = threshold === "" || duration === "" || Number(threshold) !== rule.threshold
+    || Number(duration) !== rule.duration_s || severity !== rule.severity;
+  const state = saveState?.id === rule.id ? saveState : null;
 
-function formatDuration(seconds: number): string {
-  if (seconds % 3600 === 0) return `${seconds / 3600} h`;
-  if (seconds % 60 === 0) return `${seconds / 60} min`;
-  return `${seconds} s`;
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !dirty) return;
+    void onSave(rule.id, { threshold: Number(threshold), duration_s: Number(duration), severity, revision: rule.revision });
+  }
+
+  if (!metric || ![">", "<"].includes(rule.operator)) {
+    return (
+      <article className="rounded-lg border border-border bg-surface p-4">
+        <h3 className="font-semibold">{rule.name}</h3>
+        <p className="mt-2 text-sm text-muted">{rule.metric} {rule.operator} {rule.threshold} · {rule.duration_s} s · {SEVERITIES[rule.severity]}</p>
+      </article>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} aria-labelledby={rule.id} className="rounded-lg border border-border bg-surface p-5">
+      <h3 id={rule.id} className="mb-4 font-semibold">{rule.name || metric}</h3>
+      <fieldset disabled={state?.status === "saving"} className="grid grid-cols-2 gap-4">
+        <label className="text-sm text-muted">
+          Seuil {metric} (%)
+          <span className="relative block">
+            <span aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 font-mono">{rule.operator}</span>
+            <input className={`${INPUT} pl-8`} type="number" min="0" max="100" step="any" required
+              value={threshold} onChange={(event) => setThreshold(event.target.value)} />
+          </span>
+        </label>
+        <label className="text-sm text-muted">
+          Durée (s)
+          <input className={INPUT} type="number" min="1" max={2147483647} step="1" required
+            value={duration} onChange={(event) => setDuration(event.target.value)} />
+        </label>
+        <label className="col-span-2 text-sm text-muted">
+          Sévérité
+          <select className={INPUT} value={severity}
+            onChange={(event) => setSeverity(event.target.value as AlertRule["severity"])}>
+            {Object.entries(SEVERITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </fieldset>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={!dirty || busy}
+          className="rounded-md bg-primary-strong px-4 py-2 text-sm font-semibold text-bg disabled:opacity-50">
+          {state?.status === "saving" ? "Enregistrement…" : "Enregistrer"}
+        </button>
+        {state?.status === "saved" && !dirty && <span role="status" className="text-sm text-success">Règle enregistrée.</span>}
+      </div>
+      {state?.status === "error" && <p role="alert" className="mt-3 text-sm text-danger">{state.message}</p>}
+    </form>
+  );
 }
 
 export function SettingsView() {
@@ -28,117 +82,81 @@ export function SettingsView() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const reload = useCallback(() => setRefresh((value) => value + 1), []);
+  const [loading, setLoading] = useState(true);
+  const [saveState, setSaveState] = useState<SaveState | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([fetchAlertRules(controller.signal), fetchApiHealth(controller.signal)])
-      .then(([loadedRules, online]) => {
-        setRules(loadedRules);
-        setApiOnline(online);
-        setError(null);
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : "Impossible de charger la configuration");
-        }
-      });
+    const { signal } = controller;
+    fetchAlertRules(signal).then((loaded) => {
+      if (!signal.aborted) setRules(loaded);
+    }).catch(() => {
+      if (!signal.aborted) setError("Impossible de charger les règles. Réessayez avec Actualiser.");
+    }).finally(() => {
+      if (!signal.aborted) setLoading(false);
+    });
+    fetchApiHealth(signal).then((online) => {
+      if (!signal.aborted) setApiOnline(online);
+    }).catch(() => {
+      if (!signal.aborted) setApiOnline(false);
+    });
     return () => controller.abort();
   }, [refresh]);
 
+  function reload() {
+    setLoading(true);
+    setApiOnline(null);
+    setError(null);
+    setSaveState(null);
+    setRefresh((value) => value + 1);
+  }
+
+  async function save(id: string, edit: Edit) {
+    setSaveState({ id, status: "saving" });
+    try {
+      const updated = await saveAlertRule(id, edit);
+      setRules((current) => current?.map((rule) => rule.id === id ? updated : rule) ?? null);
+      setSaveState({ id, status: "saved" });
+    } catch (cause) {
+      let message = "Impossible d’enregistrer la règle.";
+      if (cause instanceof TypeError) message = "Impossible de joindre l’API. Vérifiez la connexion puis réessayez.";
+      else if (cause instanceof Error) message = cause.message;
+      setSaveState({ id, status: "error", message });
+    }
+  }
+
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-primary">Configuration Vigil</p>
-          <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">Settings</h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-            Consulte l’état de l’API et les règles d’alerte actives pour cette installation.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold sm:text-3xl">Settings</h1>
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-2 text-sm text-muted">
+            <span className={`h-2 w-2 rounded-full ${apiOnline === null ? "bg-muted" : apiOnline ? "bg-success" : "bg-danger"}`} />
+            {apiOnline === null ? "Vérification de l’API…" : apiOnline ? "API disponible" : "API indisponible"}
+          </span>
+          <button type="button" onClick={reload} disabled={loading || saveState?.status === "saving"}
+            className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm hover:border-primary disabled:opacity-50">
+            <RefreshCw size={15} /> Actualiser
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={reload}
-          className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm hover:border-primary"
-        >
-          <RefreshCw size={15} /> Actualiser
-        </button>
       </div>
-
-      <section className="mt-6 grid gap-4 sm:grid-cols-2">
-        <article className="rounded-lg border border-border bg-surface p-5">
-          <div className="flex items-center gap-3">
-            {apiOnline
-              ? <CheckCircle2 size={19} className="text-success" />
-              : <AlertTriangle size={19} className="text-warning" />}
-            <h2 className="font-semibold">Connexion API</h2>
-          </div>
-          <p className="mt-3 text-sm text-muted">
-            {apiOnline === null ? "Vérification…" : apiOnline ? "API et base de données disponibles" : "API indisponible"}
-          </p>
-          <p className="mt-1 font-mono text-xs text-muted">http://localhost:4000</p>
-        </article>
-
-        <article className="rounded-lg border border-border bg-surface p-5">
-          <div className="flex items-center gap-3">
-            <ShieldCheck size={19} className="text-primary" />
-            <h2 className="font-semibold">Accès à la configuration</h2>
-          </div>
-          <p className="mt-3 text-sm leading-6 text-muted">
-            Cette page affiche les règles actives en lecture seule. Vigil n’a pas encore de connexion utilisateur;
-            l’édition des règles sera disponible lorsqu’un contrôle d’accès sera en place.
-          </p>
-        </article>
-      </section>
-
       <section className="mt-8">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal size={17} className="text-primary" />
-          <h2 className="text-lg font-semibold">Règles d’alerte actives</h2>
-        </div>
-        <p className="mt-1 text-sm text-muted">Ces valeurs sont chargées depuis la base de données de Vigil.</p>
-
-        {error && <p className="mt-4 rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger">Erreur : {error}</p>}
+        <h2 className="text-lg font-semibold">Règles d’alerte fixes</h2>
+        <p className="mt-1 text-sm text-muted">Les règles enregistrées s’appliquent au prochain cycle de détection, toutes les 10 secondes.</p>
+        {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
         {!rules && !error && <p className="mt-4 text-sm text-muted">Chargement des règles…</p>}
-        {rules?.length === 0 && (
-          <p className="mt-4 rounded-md border border-border bg-surface p-4 text-sm text-muted">
-            Aucune règle active n’est configurée dans la base de données.
-          </p>
-        )}
-        {rules && rules.length > 0 && (
-          <div className="mt-4 overflow-x-auto rounded-lg border border-border bg-surface">
-            <table className="w-full min-w-[620px] text-left text-sm">
-              <thead className="border-b border-border bg-bg text-xs uppercase tracking-wide text-muted">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Règle</th>
-                  <th className="px-4 py-3 font-medium">Seuil</th>
-                  <th className="px-4 py-3 font-medium">Durée</th>
-                  <th className="px-4 py-3 font-medium">Sévérité</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rules.map((rule) => (
-                  <tr key={rule.id}>
-                    <td className="px-4 py-3 font-medium">{rule.name || METRICS[rule.metric] || rule.metric}</td>
-                    <td className="px-4 py-3 font-mono">
-                      {METRICS[rule.metric] ?? rule.metric} {rule.operator} {rule.threshold}%
-                    </td>
-                    <td className="px-4 py-3">{formatDuration(rule.duration_s)}</td>
-                    <td className="px-4 py-3">{SEVERITIES[rule.severity]}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {rules?.length === 0 && <p className="mt-4 text-sm text-muted">Aucune règle active.</p>}
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {rules?.map((rule) => (
+            <RuleEditor key={`${rule.id}-${rule.revision}`} rule={rule} saveState={saveState}
+              busy={loading || saveState?.status === "saving"} onSave={save} />
+          ))}
+        </div>
       </section>
-
       <aside className="mt-6 flex items-start gap-3 rounded-lg border border-border bg-surface/60 p-4 text-sm text-muted">
         <CircleHelp size={17} className="mt-0.5 shrink-0 text-primary" />
-        <p className="leading-6">
-          Les paramètres EWMA et Isolation Forest sont présentés dans{" "}
-          <Link href="/methods" className="font-medium text-primary hover:underline">Detection methods</Link>.
-          Ils se règlent dans la configuration du service Python.
+        <p>Les paramètres EWMA et Isolation Forest se règlent dans le service Python.{" "}
+          <Link href="/methods" className="font-medium text-primary hover:underline">Voir les méthodes de détection</Link>.
         </p>
       </aside>
     </>

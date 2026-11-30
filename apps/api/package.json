@@ -7,6 +7,7 @@
     "start": "tsx --env-file=.env src/server.ts",
     "typecheck": "tsc --noEmit",
     "test:auth": "tsx --test test/session.test.ts",
+    "test:settings": "tsx --test test/settings.test.ts",
     "server:create": "tsx --env-file=.env src/scripts/create-server.ts",
     "user:create": "tsx --env-file=.env src/scripts/create-user.ts"
   },

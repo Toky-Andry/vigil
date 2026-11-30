@@ -154,9 +154,13 @@ Invoke-RestMethod http://127.0.0.1:4000/health
 
 La commande renvoie `status: ok`. Connectez-vous au site et ouvrez **Servers**. Le serveur doit passer à `online` après l’envoi des mesures. La route `GET /api/v1/servers` exige une session et renvoie HTTP 401 si elle est appelée sans cookie. Ouvrez **Detection methods** pour voir le résumé des expériences déjà enregistrées. Les chiffres restent provisoires tant qu’il y a peu d’expériences.
 
+Dans **Settings**, modifiez le seuil en pourcentage, la durée en secondes et la sévérité d’une règle CPU, RAM ou disque, puis cliquez sur **Enregistrer** dans sa fiche. Après rechargement, les valeurs enregistrées restent affichées. Le moteur relit les règles à chaque cycle de dix secondes. Les incidents déjà enregistrés conservent leur sévérité historique.
+
 ## Tests et expériences
 
 Pour tester la fermeture des sessions HTTP et WebSocket, définissez `VIGIL_TEST_DATABASE_URL` vers une base PostgreSQL de test contenant les migrations Vigil. À la racine, lancez `npm --prefix apps/api run test:auth`. Le test crée puis supprime son propre utilisateur.
+
+Avec cette même variable, `npm --prefix apps/api run test:settings` vérifie l’enregistrement des règles et leur effet sur les nouveaux incidents dans un schéma temporaire.
 
 Tests unitaires Python :
 

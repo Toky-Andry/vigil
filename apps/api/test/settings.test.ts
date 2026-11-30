@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import Fastify from "fastify";
+import pg from "pg";
+import type { Rule } from "../src/alerts/rules.js";
+
+test("Modifier une règle en session et l’appliquer au prochain cycle", async (t) => {
+  const connectionString = process.env.VIGIL_TEST_DATABASE_URL;
+  assert.ok(connectionString, "Définissez VIGIL_TEST_DATABASE_URL vers une base de test migrée.");
+  const db = new pg.Client({ connectionString });
+  await db.connect();
+  const schema = "settings_test_" + randomUUID().replaceAll("-", "");
+  await db.query(`CREATE SCHEMA ${schema}`);
+  try {
+    const url = new URL(connectionString);
+    url.searchParams.set("options", `-c search_path=${schema}`);
+    process.env.DATABASE_URL = url.toString();
+    const { pool } = await import("../src/db.js");
+    const { hashPassword, requireUser } = await import("../src/auth.js");
+    const { authRoutes } = await import("../src/routes/auth.js");
+    const { settingsRoutes } = await import("../src/routes/settings.js");
+    const { runAlertCycle } = await import("../src/alerts/scheduler.js");
+    const app = Fastify();
+    try {
+      for (const name of ["001_init", "002_indexes", "003_alerts", "004_auth"]) {
+        const sql = await readFile(new URL(`../../../infra/db/${name}.sql`, import.meta.url), "utf8");
+        await pool.query(sql);
+      }
+      await app.register(authRoutes);
+      await app.register(async (dashboard) => {
+        dashboard.addHook("onRequest", requireUser);
+        await dashboard.register(settingsRoutes);
+      });
+      const email = "settings@example.test";
+      const password = randomUUID();
+      await pool.query("INSERT INTO users (email, password_hash) VALUES ($1, $2)", [email, await hashPassword(password)]);
+      const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });
+      assert.equal(login.statusCode, 200);
+      const headers = { cookie: `vigil_session=${login.cookies[0].value}` };
+      const route = "/settings/alert-rules";
+      const list = async () => (await app.inject({ url: route, headers })).json<(Rule & { revision: string })[]>();
+      const rules = await list();
+      const cpu = rules.find((rule) => rule.metric === "cpu_pct");
+      assert.ok(cpu);
+      const edit = { threshold: 65.5, duration_s: 20, severity: "critical", revision: cpu.revision };
+      const request = { method: "PUT" as const, url: `${route}/${cpu.id}`, payload: edit };
+
+      await t.test("session, origine et valeurs sont contrôlées", async () => {
+        assert.equal((await app.inject(request)).statusCode, 401);
+        assert.equal((await app.inject({ ...request, headers: { ...headers, origin: "https://unrelated.invalid" } })).statusCode, 403);
+        for (const invalid of [{ threshold: -1 }, { threshold: 101 }, { duration_s: 1.5 }, { duration_s: 0 }, { severity: "other" }]) {
+          assert.equal((await app.inject({ ...request, headers, payload: { ...edit, ...invalid } })).statusCode, 400);
+        }
+        assert.deepEqual(await list(), rules);
+      });
+
+      const { rows: [server] } = await pool.query(
+        "INSERT INTO servers (name, api_key_prefix, api_key_hash) VALUES ('settings','qa','qa') RETURNING id",
+      );
+      await pool.query("INSERT INTO metrics (server_id, ts, cpu_pct) VALUES ($1, now(), 70), ($1, now() - interval '10 seconds', 70)", [server.id]);
+      await runAlertCycle();
+      assert.equal((await pool.query("SELECT id FROM incidents")).rowCount, 0);
+
+      await t.test("enregistrement persistant et conflit entre deux éditions", async () => {
+        const response = await app.inject({ ...request, headers });
+        assert.equal(response.statusCode, 200, response.body);
+        const saved = response.json();
+        assert.equal(saved.name, "CPU > 65.5 %");
+        assert.notEqual(saved.revision, cpu.revision);
+        assert.equal((await app.inject({ ...request, headers, payload: { ...edit, threshold: 99 } })).statusCode, 409);
+        const after = await list();
+        assert.deepEqual(after.find((rule) => rule.id === cpu.id), saved);
+        assert.deepEqual(after.filter((rule) => rule.id !== cpu.id), rules.filter((rule) => rule.id !== cpu.id));
+      });
+
+      await runAlertCycle();
+      const { rows: [incident] } = await pool.query("SELECT metric, severity, message FROM incidents WHERE server_id = $1 AND status = 'open'", [server.id]);
+      assert.equal(incident.metric, "cpu_pct");
+      assert.equal(incident.severity, "critical");
+      assert.match(incident.message, /CPU > 65\.5 %.*20 s/);
+    } finally {
+      await app.close();
+      await pool.end();
+    }
+  } finally {
+    try {
+      await db.query(`DROP SCHEMA ${schema} CASCADE`);
+    } finally {
+      await db.end();
+    }
+  }
+});
