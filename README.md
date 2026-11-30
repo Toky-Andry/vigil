@@ -2,6 +2,8 @@
 
 Vigil surveille des serveurs, collecte leurs métriques et signale les incidents avec des seuils fixes, EWMA et Isolation Forest.
 
+Si Vigil tourne déjà, suivez le [parcours du premier serveur](#créer-un-compte-et-ajouter-son-premier-serveur) ou les étapes pour [inviter un collègue](#partager-un-espace).
+
 ## Prérequis
 
 - Windows avec PowerShell, Node.js et npm
@@ -65,7 +67,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    & .\services\anomaly\.venv\Scripts\python.exe -m pip install -r .\services\anomaly\requirements.txt
    ```
 
-6. Sur une installation neuve, ouvrez **Créer un compte** une fois l’API et le site démarrés. Pour créer le compte depuis le terminal, utilisez votre adresse e-mail et un mot de passe de 12 à 256 caractères.
+6. Vous pouvez créer votre compte sur le site après son démarrage, ou depuis le terminal avec votre adresse e-mail et un mot de passe de 12 à 256 caractères.
 
    ```powershell
    $securePassword = Read-Host "Mot de passe administrateur" -AsSecureString
@@ -82,7 +84,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
    Remplacez `admin@example.com` par votre adresse e-mail. La commande ne montre pas le mot de passe et ne le met pas dans l’historique PowerShell.
 
-7. Créez une clé API pour chaque serveur. Si l’API et le site sont démarrés, connectez-vous et ouvrez **Servers → Ajouter un serveur**. Saisissez son nom et, si vous les connaissez, son adresse IP et son système. Vous pouvez aussi utiliser la commande suivante :
+7. Chaque serveur reçoit sa propre clé d’agent. Vous pouvez le créer depuis le site en suivant le parcours illustré plus bas, ou depuis le terminal.
 
    ```powershell
    cd apps\api
@@ -106,7 +108,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
 ## Démarrer Vigil
 
-Gardez les services ouverts dans quatre terminaux PowerShell. L'API, l'agent et le site nécessitent chacun leur terminal. Le service Python doit aussi tourner pour la détection adaptative.
+Pour créer un compte ou tester une invitation, démarrez PostgreSQL, puis l’API et le site (terminaux 1 et 4 ci-dessous). Une fois la clé du premier serveur configurée, lancez l’agent dans le terminal 2 pour collecter les mesures. Le service Python du terminal 3 assure la détection adaptative.
 
 **Terminal 1 — API Node** (l'API lit `apps/api/.env`) :
 
@@ -144,13 +146,33 @@ npm run dev
 ```
 
 Ouvrez <http://localhost:3000>. Les pages Overview, Servers, Alerts, Incidents et Detection methods utilisent les données de l'API sur le port 4000.
-L’accueil public présente Vigil et propose une démo de télémétrie simulée. Cliquez sur **Try the live demo**, choisissez un serveur et utilisez **Demo replay** pour rejouer sa courbe. Le bouton **Dashboard** en haut à droite ouvre `/dashboard`. Le bouton **Créer un compte** ouvre `/register` et crée un espace personnel avec les règles CPU, RAM et disque par défaut. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
+L’accueil public propose une démo de télémétrie simulée. Cliquez sur **Try the live demo**, choisissez un serveur et utilisez **Demo replay** pour rejouer sa courbe. Si vous avez déjà un compte, **Dashboard** ouvre votre tableau de bord après connexion. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
+
+## Créer un compte et ajouter son premier serveur
+
+Depuis l’accueil, cliquez sur **Créer un compte**. Saisissez votre adresse e-mail et un mot de passe de 12 à 256 caractères, puis cliquez sur **Créer mon compte**. Votre tableau de bord s’ouvre avec un espace personnel vide et les règles CPU, RAM et disque par défaut.
+
+<img src="docs/captures/inscription.png" width="400" alt="Formulaire d’inscription de Vigil avec les champs adresse e-mail et mot de passe, puis le bouton Créer mon compte.">
+
+Dans le tableau de bord, cliquez sur **Ajouter mon premier serveur**. Donnez-lui un nom reconnaissable, par exemple `web-01`. L’adresse IP et le système sont facultatifs. Cliquez sur **Créer le serveur**.
+
+![Formulaire Nouveau serveur rempli pour web-01, avec une adresse IP d’exemple et le système Ubuntu Server.](docs/captures/premier-serveur.png)
+
+Copiez la clé API affichée avant de cliquer sur **Terminé**. Sur la machine à superviser, collez-la dans `apps/agent/.env`, à la ligne `VIGIL_API_KEY=`. Démarrez l’agent ou redémarrez-le si vous avez changé sa clé. Dans **Servers**, le serveur passe en ligne dès que l’API reçoit ses premières mesures. Cliquez sur son nom pour ouvrir ses courbes.
 
 ## Partager un espace
 
-Dans **Settings → Membres**, saisissez l’adresse e-mail du collègue et cliquez sur **Créer un lien d’invitation**. Copiez le lien et transmettez-le directement au destinataire. Il est valable sept jours, pour une seule acceptation. Générer un nouveau lien pour la même adresse remplace le précédent.
+**Depuis le compte propriétaire**, ouvrez **Settings → Membres**, saisissez l’adresse e-mail du collègue et cliquez sur **Créer un lien d’invitation**. Cliquez sur **Copier le lien** et transmettez-le au destinataire. Il est valable sept jours, pour une seule acceptation. Remplacer le lien pour la même adresse désactive le précédent.
 
-Le collègue ouvre le lien, se connecte ou crée son compte avec l’adresse invitée, puis clique sur **Accepter l’invitation**. Le sélecteur en haut du tableau de bord lui permet de passer de son espace personnel à l’espace partagé. Les membres peuvent gérer les serveurs, les règles et les expériences de l’espace actif. Le propriétaire gère les invitations et peut retirer l’accès dans **Settings → Membres**.
+![Section Membres des paramètres avec l’adresse du collègue et le bouton Créer un lien d’invitation.](docs/captures/inviter-un-collegue.png)
+
+**Depuis le compte du collègue**, ouvrez le lien. Choisissez **Se connecter** ou **Créer un compte** avec l’adresse invitée. Vigil vous ramène à l’invitation. Vérifiez l’adresse affichée, puis cliquez sur **Accepter l’invitation**.
+
+<img src="docs/captures/accepter-invitation.png" width="400" alt="Le destinataire retrouve son adresse e-mail sur la page Rejoindre un espace et peut accepter l’invitation.">
+
+Pour essayer les deux rôles sur le même PC, gardez le propriétaire connecté dans sa fenêtre habituelle et ouvrez le lien dans une fenêtre privée (sous Windows, **Ctrl + Maj + N** dans Chrome ou Edge). Si Vigil affiche « Vous avez envoyé cette invitation », vous êtes encore connecté avec le compte propriétaire.
+
+Après acceptation, le collègue voit les serveurs de l’espace partagé. Le sélecteur en haut du tableau de bord lui permet de revenir à **Mon espace**. Les membres peuvent gérer les serveurs, les règles et les expériences de l’espace actif. Dans **Settings → Membres**, le propriétaire peut annuler une invitation en attente ou retirer l’accès d’un membre.
 
 ## Vérifier le fonctionnement
 
