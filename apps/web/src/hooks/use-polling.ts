@@ -19,7 +19,9 @@ export function usePolling<T>(fetcher: Fetcher<T>, intervalMs: number, refreshKe
 
     async function load() {
       try {
-        setData(await fetcher(controller.signal));
+        const result = await fetcher(controller.signal);
+        if (controller.signal.aborted) return;
+        setData(result);
         setError(null);
       } catch (e) {
         if (!controller.signal.aborted) setError((e as Error).message);

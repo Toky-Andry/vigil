@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { pool } from "./db.js";
+import { corsOrigins } from "./config.js";
 
 const scrypt = promisify(scryptCallback);
 const COOKIE_NAME = "vigil_session";
@@ -67,6 +68,10 @@ export async function findSession(key: string | null): Promise<Session | null> {
 
 export async function requireUser(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   reply.header("cache-control", "no-store");
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin && !corsOrigins.includes(req.headers.origin)) {
+    await reply.code(403).send({ error: "origin_not_allowed" });
+    return;
+  }
   if (await findSession(sessionKey(req))) return;
   await reply.code(401).send({ error: "authentication_required" });
 }

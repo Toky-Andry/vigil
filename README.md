@@ -79,7 +79,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
    Remplacez `admin@example.com` par votre adresse e-mail. La commande ne montre pas le mot de passe et ne le met pas dans l’historique PowerShell.
 
-7. Créez une clé API pour le serveur surveillé. Cette commande est à faire une fois par serveur :
+7. Créez une clé API pour chaque serveur. Si l’API et le site sont démarrés, connectez-vous et ouvrez **Servers → Ajouter un serveur**. Saisissez son nom et, si vous les connaissez, son adresse IP et son système. Vous pouvez aussi utiliser la commande suivante :
 
    ```powershell
    cd apps\api
@@ -156,11 +156,17 @@ La commande renvoie `status: ok`. Connectez-vous au site et ouvrez **Servers**. 
 
 Dans **Settings**, modifiez le seuil en pourcentage, la durée en secondes et la sévérité d’une règle CPU, RAM ou disque, puis cliquez sur **Enregistrer** dans sa fiche. Après rechargement, les valeurs enregistrées restent affichées. Le moteur relit les règles à chaque cycle de dix secondes. Les incidents déjà enregistrés conservent leur sévérité historique.
 
+Dans **Servers**, le bouton **Révoquer** permet de bloquer la clé de l’agent après confirmation. Le serveur reste dans cette liste avec le statut **Révoqué** et sa date de révocation. Cliquez sur son nom pour consulter les mesures déjà reçues.
+
+Pour effacer un serveur et son historique, ouvrez **Servers**, cliquez sur **Supprimer** dans la colonne **Actions** de sa ligne, vérifiez son nom puis cliquez sur **Supprimer définitivement**. Cette action efface sa fiche, sa clé API, ses mesures, ses incidents et ses expériences.
+
 ## Tests et expériences
 
 Pour tester la fermeture des sessions HTTP et WebSocket, définissez `VIGIL_TEST_DATABASE_URL` vers une base PostgreSQL de test contenant les migrations Vigil. À la racine, lancez `npm --prefix apps/api run test:auth`. Le test crée puis supprime son propre utilisateur.
 
 Avec cette même variable, `npm --prefix apps/api run test:settings` vérifie l’enregistrement des règles et leur effet sur les nouveaux incidents dans un schéma temporaire.
+
+`npm --prefix apps/api run test:servers` utilise également `VIGIL_TEST_DATABASE_URL` pour tester la création d’un serveur, l’envoi d’une mesure, la révocation et la consultation de son historique.
 
 Tests unitaires Python :
 

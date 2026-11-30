@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { corsOrigins } from "../config.js";
 import { pool } from "../db.js";
 
 type AlertRuleRow = {
@@ -35,9 +34,6 @@ export async function settingsRoutes(app: FastifyInstance) {
   });
 
   app.put("/settings/alert-rules/:id", async (req, reply) => {
-    if (req.headers.origin && !corsOrigins.includes(req.headers.origin)) {
-      return reply.code(403).send({ error: "origin_not_allowed" });
-    }
     const params = RuleId.safeParse(req.params);
     const edit = RuleEdit.safeParse(req.body);
     if (!params.success || !edit.success) return reply.code(400).send({ error: "invalid_rule" });

@@ -25,7 +25,7 @@ app.get("/health", async (_req, reply) => {
   }
 });
 
-await app.register(cors, { origin: corsOrigins, credentials: true, methods: ["GET", "HEAD", "POST", "PUT"] });
+await app.register(cors, { origin: corsOrigins, credentials: true, methods: ["GET", "HEAD", "POST", "PUT", "DELETE"] });
 await app.register(websocket);
 
 await app.register(ingestRoutes, { prefix: "/api/v1" });

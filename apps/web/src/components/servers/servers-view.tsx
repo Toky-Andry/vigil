@@ -1,20 +1,32 @@
 "use client";
 
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { AddServerForm } from "@/components/servers/add-server-form";
 import { ServerTable } from "@/components/servers/server-table";
 import { useServers } from "@/hooks/use-servers";
 
 export function ServersView() {
-  const { servers, error } = useServers();
+  const { servers, error, refresh } = useServers(true);
+  const [adding, setAdding] = useState(false);
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Serveurs</h1>
-      <p className="mt-1 text-sm text-muted">Machines surveillées par Vigil.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Serveurs</h1>
+        {!adding && (
+          <button type="button" onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-2 rounded-md bg-primary-strong px-4 py-2 text-sm font-semibold text-bg">
+            <Plus size={16} /> Ajouter un serveur
+          </button>
+        )}
+      </div>
+      {adding && <AddServerForm onClose={() => setAdding(false)} onCreated={refresh} />}
       <div className="mt-6">
-        {error && !servers && <p className="text-sm text-danger">Erreur : {error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">Impossible de charger la liste des serveurs ({error}).</p>}
         {!servers && !error && <p className="text-sm text-muted">Chargement…</p>}
         {servers?.length === 0 && <p className="text-sm text-muted">Aucun serveur.</p>}
-        {servers && servers.length > 0 && <ServerTable servers={servers} />}
+        {servers && servers.length > 0 && <ServerTable servers={servers} onChange={refresh} />}
       </div>
     </>
   );

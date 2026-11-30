@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChartCard } from "@/components/charts/chart-card";
 import { TimeChart } from "@/components/charts/time-chart";
+import { OnlineBadge } from "@/components/servers/online-badge";
 import { RangePicker } from "@/components/range-picker";
 import { useMetrics } from "@/hooks/use-metrics";
 import type { RangeKey } from "@/lib/api";
 import { lastValue, scaleNetwork, toRows } from "@/lib/chart-data";
-import { formatPct } from "@/lib/format";
+import { formatDateTime, formatPct } from "@/lib/format";
 
 const PERCENT_CHARTS = [
   { title: "CPU", key: "cpu", color: "#4d8eff" },
@@ -23,23 +24,37 @@ const NETWORK_SERIES = [
 
 export function ServerDetail({ id }: { id: string }) {
   const [range, setRange] = useState<RangeKey>("1h");
-  const { data, error } = useMetrics(id, range);
+  const { data: result, error } = useMetrics(id, range);
+  const missing = result === "not_found";
+  const data = missing ? null : result;
   const base = useMemo(() => (data ? toRows(data.points, data.bucket_s) : []), [data]);
   const { rows, unit } = useMemo(() => scaleNetwork(base), [base]);
   const net = (k: "rx" | "tx") => (lastValue(rows, k) ?? 0).toFixed(1);
 
   return (
     <>
-      <Link href="/" className="text-sm text-primary hover:underline">
-        ← Overview
+      <Link href="/servers" className="text-sm text-primary hover:underline">
+        ← Serveurs
       </Link>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{data?.server.name ?? "Serveur"}</h1>
-        <RangePicker value={range} onChange={setRange} />
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold">{missing ? "Serveur introuvable" : data?.server.name ?? "Serveur"}</h1>
+          {data && <OnlineBadge status={data.server.status} />}
+        </div>
+        {!missing && <RangePicker value={range} onChange={setRange} />}
       </div>
+      {data && (
+        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <div><dt className="text-muted">Adresse IP</dt><dd>{data.server.ip ?? "—"}</dd></div>
+          <div><dt className="text-muted">Système</dt><dd>{data.server.os ?? "—"}</dd></div>
+          <div><dt className="text-muted">Dernier contact</dt>
+            <dd>{data.server.last_seen_at ? formatDateTime(Date.parse(data.server.last_seen_at)) : "Aucun"}</dd>
+          </div>
+        </dl>
+      )}
 
       {error && !data && <p className="mt-6 text-sm text-danger">Erreur : {error}</p>}
-      {!data && !error && <p className="mt-6 text-sm text-muted">Chargement…</p>}
+      {!missing && !data && !error && <p className="mt-6 text-sm text-muted">Chargement…</p>}
       {data && rows.length === 0 && (
         <p className="mt-6 text-sm text-muted">Aucune mesure sur cette période.</p>
       )}
