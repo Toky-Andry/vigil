@@ -22,7 +22,7 @@ export async function streamRoutes(app: FastifyInstance) {
     socket.once("close", onSessionRevoked(key, close));
     const session = await findSession(key);
     if (socket.readyState !== socket.OPEN) return;
-    if (!session || session.expires_at.getTime() <= Date.now()) {
+    if (!session?.emailVerified || session.expires_at.getTime() <= Date.now()) {
       close();
       return;
     }

@@ -29,7 +29,7 @@ test("Une déconnexion ou une expiration ferme la session HTTP et son flux en di
   await app.register(streamRoutes);
   await app.ready();
   const { rows: [user] } = await pool.query(
-    "INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id",
+    "INSERT INTO users (email, password_hash, email_verified_at) VALUES ($1, $2, now()) RETURNING id",
     [email, await hashPassword(password)],
   );
 

@@ -24,7 +24,7 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
     const { runAlertCycle } = await import("../src/alerts/scheduler.js");
     const app = Fastify();
     try {
-      for (const name of ["001_init", "002_indexes", "003_alerts", "004_auth", "005_workspaces"]) {
+      for (const name of ["001_init", "002_indexes", "003_alerts", "004_auth", "005_workspaces", "006_email_verification"]) {
         const sql = await readFile(new URL(`../../../infra/db/${name}.sql`, import.meta.url), "utf8");
         await pool.query(sql);
       }
@@ -35,7 +35,7 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
       });
       const email = "settings@example.test";
       const password = randomUUID();
-      await pool.query("INSERT INTO users (email, password_hash) VALUES ($1, $2)", [email, await hashPassword(password)]);
+      await pool.query("INSERT INTO users (email, password_hash, email_verified_at) VALUES ($1, $2, now())", [email, await hashPassword(password)]);
       const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });
       assert.equal(login.statusCode, 200);
       const headers = { cookie: `vigil_session=${login.cookies[0].value}` };

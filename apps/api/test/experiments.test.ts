@@ -25,7 +25,7 @@ test("Essais réels depuis le site et attribution commune au site et à la CLI",
   const app = Fastify();
   try {
     await db.query(`CREATE SCHEMA ${schema}`);
-    for (const file of ["001_init", "003_alerts", "004_auth", "005_workspaces"]) {
+    for (const file of ["001_init", "003_alerts", "004_auth", "005_workspaces", "006_email_verification"]) {
       await pool.query(await readFile(new URL(`../../../infra/db/${file}.sql`, import.meta.url), "utf8"));
     }
     await app.register(authRoutes);
@@ -37,7 +37,7 @@ test("Essais réels depuis le site et attribution commune au site et à la CLI",
     await app.register(internalRoutes, { prefix: "/internal/v1" });
     const password = randomUUID();
     const email = "trial@example.test";
-    await pool.query("INSERT INTO users (email,password_hash) VALUES ($1,$2)", [email, await hashPassword(password)]);
+    await pool.query("INSERT INTO users (email,password_hash,email_verified_at) VALUES ($1,$2,now())", [email, await hashPassword(password)]);
     const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });
     const headers = { cookie: `vigil_session=${login.cookies[0].value}` };
     const { rows: [a, b, c] } = await pool.query(

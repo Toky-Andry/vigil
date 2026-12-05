@@ -28,7 +28,7 @@ export function AccountPage({ signup = false }: { signup?: boolean }) {
           </div>
           <LoginForm signup={signup} />
           <p className="mt-6 border-t border-[#263244] pt-4 text-center text-xs leading-relaxed text-slate-400">
-            {signup ? "Votre espace personnel vous attend après l’inscription." : "Votre session reste active pendant sept jours."}
+            {signup ? "Confirmez votre adresse e-mail pour ouvrir votre espace personnel." : "Votre session reste active pendant sept jours."}
           </p>
         </section>
         <nav aria-label="Liens de connexion" className="mt-4 flex items-center justify-center gap-4 font-mono text-xs text-slate-400">

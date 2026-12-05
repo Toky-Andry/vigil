@@ -1,6 +1,12 @@
 import { API_URL } from "./api";
 
-export type CurrentUser = { id: string; email: string };
+export type CurrentUser = {
+  id: string;
+  email: string;
+  emailVerified: boolean;
+  verification?: { expiresInSeconds: number; inboxUrl?: string };
+};
+type Registration = { user: CurrentUser; verificationDelivery: "sent" | "unavailable" | "rate_limited" };
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_URL}${path}`, { credentials: "include", cache: "no-store", ...init });
@@ -28,14 +34,26 @@ export async function login(email: string, password: string): Promise<CurrentUse
   return body.user;
 }
 
-export async function register(email: string, password: string): Promise<CurrentUser> {
+export async function register(email: string, password: string): Promise<Registration> {
   const response = await request("/api/v1/auth/register", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }),
   });
   if (response.status === 409) throw new InvalidCredentialsError("Cette adresse est déjà utilisée. Connectez-vous avec votre compte.");
   if (response.status === 400) throw new InvalidCredentialsError("Vérifiez l’adresse e-mail et choisissez un mot de passe de 12 à 256 caractères.");
   if (!response.ok) throw new Error(`API ${response.status}`);
-  return (await response.json()).user;
+  return response.json();
+}
+
+export function resendVerification() {
+  return request("/api/v1/auth/verification/resend", { method: "POST" });
+}
+
+export function confirmEmail(token: string) {
+  return request("/api/v1/auth/verification/confirm", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
 }
 
 export async function logout(): Promise<void> {

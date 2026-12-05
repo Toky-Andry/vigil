@@ -32,9 +32,14 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await pool.query("INSERT INTO experiments (server_id,scenario,injected_at,ended_at) VALUES ($1,'cpu',now(),now())", [server.id]);
     await pool.query("UPDATE alert_rules SET threshold=77 WHERE metric='cpu_pct'");
     await migrate("005_workspaces");
+    await migrate("006_email_verification");
+    await pool.query("UPDATE users SET email_verified_at=now() WHERE id=$1", [owner.id]);
 
+    const deliveries = new Map<string, string>();
     await app.register(websocket);
-    await app.register((await import("../src/routes/auth.js")).authRoutes);
+    await app.register((await import("../src/routes/auth.js")).authRoutes, { sendVerification: async (to: string, token: string) => {
+      deliveries.set(to, token);
+    } });
     await app.register((await import("../src/routes/stream.js")).streamRoutes);
     await app.register(async d => {
       d.addHook("onRequest", requireUser);
@@ -48,7 +53,12 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     async function sign(path: string, email: string, status: number) {
       const res = await app.inject({ method: "POST", url: path, payload: { email, password } });
       assert.equal(res.statusCode, status, res.body);
-      return { cookie: "vigil_session=" + res.cookies[0].value };
+      const headers = { cookie: "vigil_session=" + res.cookies[0].value };
+      if (path === "/auth/register") {
+        const confirmed = await app.inject({ method: "POST", url: "/auth/verification/confirm", headers, payload: { token: deliveries.get(email) } });
+        assert.equal(confirmed.statusCode, 204, confirmed.body);
+      }
+      return headers;
     }
     const alice = await sign("/auth/login", owner.email, 200);
     const email = "guest@example.test";

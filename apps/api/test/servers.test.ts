@@ -24,7 +24,7 @@ test("Créer un serveur, révoquer son agent et effacer son historique", async (
       await dashboard.register(serverRoutes);
     });
     const password = randomUUID();
-    await pool.query("INSERT INTO users (email, password_hash) VALUES ($1, $2)", [email, await hashPassword(password)]);
+    await pool.query("INSERT INTO users (email, password_hash, email_verified_at) VALUES ($1, $2, now())", [email, await hashPassword(password)]);
     const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });
     assert.equal(login.statusCode, 200);
     const headers = { cookie: `vigil_session=${login.cookies[0].value}` };

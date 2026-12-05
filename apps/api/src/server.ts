@@ -46,6 +46,7 @@ await app.register(internalRoutes, { prefix: "/internal/v1" });
 
 // Require the migration before exposing public registration on an existing installation.
 await pool.query("SELECT workspace_id FROM workspace_members LIMIT 0");
+await pool.query("SELECT user_id FROM email_verifications LIMIT 0");
 const stopAlerts = startAlertEngine(app.log);
 
 const close = async () => {

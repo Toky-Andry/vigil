@@ -17,8 +17,9 @@ export function AuthGate({ children }: { children: (user: CurrentUser | null) =>
     fetchCurrentUser(controller.signal)
       .then((current) => {
         if (controller.signal.aborted) return;
-        if (current) setSession(current);
-        else router.replace("/login");
+        if (!current) router.replace("/login");
+        else if (!current.emailVerified) router.replace("/verify-email");
+        else setSession(current);
       })
       .catch(() => {
         if (!controller.signal.aborted) setSession("unavailable");

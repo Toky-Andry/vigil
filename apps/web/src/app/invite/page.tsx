@@ -7,7 +7,7 @@ import { useInvitationHash } from "@/lib/invitation-hash";
 import { openWorkspace } from "@/lib/workspace-selection";
 
 type InvitationState =
-  | { status: "checking" | "anonymous" }
+  | { status: "checking" | "anonymous" | "unverified" }
   | { status: "ready"; email: string }
   | { status: "wrong-account"; email: string; recipient?: string }
   | { status: "error"; message: string };
@@ -23,6 +23,8 @@ async function readFailure(res: Response): Promise<InvitationState> {
   if (res.status === 401) return { status: "anonymous" };
   const body = await res.json();
   switch (body.error) {
+    case "email_verification_required":
+      return { status: "unverified" };
     case "invitation_account_mismatch":
       return { status: "wrong-account", email: body.account_email, recipient: body.recipient_email };
     case "invitation_expired":
@@ -70,6 +72,10 @@ function Invitation({ hash }: { hash: string }) {
   }
 
   if (state.status === "checking") return <p>Vérification de l’invitation…</p>;
+  if (state.status === "unverified") return <p>
+    Confirmez votre adresse e-mail pour rejoindre cet espace.{" "}
+    <Link className="font-semibold text-primary hover:underline" href={"/verify-email" + hash}>Vérifier mon e-mail</Link>
+  </p>;
   if (state.status === "error") return <p role="alert" className="text-danger">{state.message}</p>;
   if (state.status === "ready") return <>
     <p className="text-muted">Vous acceptez l’invitation avec le compte <strong>{state.email}</strong>.</p>

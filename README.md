@@ -27,7 +27,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 2. Si PostgreSQL n'est pas déjà en marche, démarrez-le :
 
    ```powershell
-   docker compose --env-file .env -f infra/docker-compose.yml up -d
+   docker compose --env-file .env -f infra/docker-compose.yml --profile mail up -d
    docker ps
    ```
 
@@ -41,6 +41,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    Get-Content infra\db\003_alerts.sql | docker exec -i vigil-db psql -U vigil -d vigil
    Get-Content infra\db\004_auth.sql | docker exec -i vigil-db psql -U vigil -d vigil
    Get-Content infra\db\005_workspaces.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
+   Get-Content infra\db\006_email_verification.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    ```
 
    Ne les rejouez pas sur une base qui contient déjà les tables Vigil.
@@ -52,6 +53,8 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    ```
 
    Le compte le plus ancien devient propriétaire des serveurs, de leur historique et des règles existantes. Les autres comptes disposent chacun d’un espace personnel. Si l’installation contient déjà des serveurs et qu’aucun compte n’existe, créez d’abord le propriétaire avec la commande de l’étape 6.
+
+   Si la migration 005 est déjà appliquée, exécutez uniquement la migration 006 avant de redémarrer l’API. Les comptes existants conservent leurs données et doivent confirmer une fois leur adresse e-mail.
 
 4. Installez les dépendances Node, dans chaque dossier :
 
@@ -152,7 +155,11 @@ L’accueil public propose une démo de télémétrie simulée. Cliquez sur **Tr
 
 ## Créer un compte et ajouter son premier serveur
 
-Depuis l’accueil, cliquez sur **Créer un compte**. Saisissez votre adresse e-mail et un mot de passe de 12 à 256 caractères, puis cliquez sur **Créer mon compte**. Votre tableau de bord s’ouvre avec un espace personnel vide et les règles CPU, RAM et disque par défaut.
+Depuis l’accueil, cliquez sur **Créer un compte**. Saisissez votre adresse e-mail et un mot de passe de 12 à 256 caractères, puis cliquez sur **Créer mon compte**. Ouvrez le lien de confirmation dans le navigateur où vous venez de vous inscrire et cliquez sur **Confirmer mon adresse**. Vous pouvez ensuite ouvrir votre espace personnel, qui contient les règles CPU, RAM et disque par défaut. Pour un compte existant, connectez-vous puis cliquez sur **Renvoyer le lien** si la confirmation est demandée.
+
+En local, le bouton **Ouvrir Mailpit** mène à la boîte de test qui reçoit les messages quand le profil Docker `mail` est démarré. Utilisez `http://localhost:3000` pour l’inscription et l’ouverture du lien. Le lien expire 60 secondes après l’envoi. Si vous changez de navigateur ou de fenêtre privée, connectez-vous et demandez un nouveau lien depuis cette session. [Boîte de test Mailpit](http://localhost:8025)
+
+En production, configurez dans `apps/api/.env` l’origine HTTPS du site (`VIGIL_WEB_ORIGIN`), le relais SMTP (`VIGIL_SMTP_URL`) et l’expéditeur autorisé (`VIGIL_MAIL_FROM`). Utilisez un domaine ou une adresse d’expédition validés par le fournisseur de messagerie.
 
 <img src="docs/captures/inscription.png" width="400" alt="Formulaire d’inscription de Vigil avec les champs adresse e-mail et mot de passe, puis le bouton Créer mon compte.">
 
@@ -168,7 +175,7 @@ Copiez la clé API affichée avant de cliquer sur **Terminé**. Sur la machine �
 
 ![Section Membres des paramètres avec l’adresse du collègue et le bouton Créer un lien d’invitation.](docs/captures/inviter-un-collegue.png)
 
-**Depuis le compte du collègue**, ouvrez le lien. Choisissez **Se connecter** ou **Créer un compte** avec l’adresse invitée. Vigil vous ramène à l’invitation. Vérifiez l’adresse affichée, puis cliquez sur **Accepter l’invitation**.
+**Depuis le compte du collègue**, ouvrez le lien. Choisissez **Se connecter** ou **Créer un compte** avec l’adresse invitée. Si nécessaire, confirmez votre e-mail dans le même navigateur puis cliquez sur **Reprendre l’invitation**. Vérifiez l’adresse affichée et cliquez sur **Accepter l’invitation**.
 
 <img src="docs/captures/accepter-invitation.png" width="400" alt="Le destinataire retrouve son adresse e-mail sur la page Rejoindre un espace et peut accepter l’invitation.">
 

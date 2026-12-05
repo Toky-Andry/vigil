@@ -41,9 +41,14 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
     setPending(true);
     setError(null);
     try {
-      await (signup ? register : login)(email, password);
+      const result = signup ? await register(email, password) : { user: await login(email, password) };
       selectWorkspace(null);
-      window.location.replace(invitation ? "/invite" + invitation : "/dashboard");
+      if (!result.user.emailVerified) {
+        const notice = "verificationDelivery" in result ? "?mail=" + result.verificationDelivery : "";
+        window.location.replace("/verify-email" + notice + invitation);
+      } else {
+        window.location.replace(invitation ? "/invite" + invitation : "/dashboard");
+      }
     } catch (cause: unknown) {
       const invalidCredentials = cause instanceof InvalidCredentialsError;
       setError({

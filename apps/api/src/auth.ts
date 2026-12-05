@@ -26,7 +26,7 @@ declare module "fastify" {
   }
 }
 
-type Session = { id: string; email: string; expires_at: Date };
+type Session = { id: string; email: string; emailVerified: boolean; expires_at: Date };
 
 function cookieValue(header: string | undefined, name: string): string | null {
   if (!header) return null;
@@ -66,7 +66,7 @@ export function sessionKey(req: FastifyRequest): string | null {
 export async function findSession(key: string | null): Promise<Session | null> {
   if (!key) return null;
   const { rows } = await pool.query<Session>(
-    `SELECT u.id, u.email, s.expires_at
+    `SELECT u.id, u.email, u.email_verified_at IS NOT NULL AS "emailVerified", s.expires_at
      FROM user_sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [key],
@@ -85,6 +85,10 @@ export async function requireUser(req: FastifyRequest, reply: FastifyReply): Pro
     await reply.code(401).send({ error: "authentication_required" });
     return;
   }
+  if (!user.emailVerified) {
+    await reply.code(403).send({ error: "email_verification_required" });
+    return;
+  }
   req.user = user;
   const workspace = req.headers["x-vigil-workspace"] ?? user.id;
   if (typeof workspace !== "string" || !z.uuid().safeParse(workspace).success ||
@@ -101,18 +105,20 @@ export async function canAccessWorkspace(user: string, workspace: string): Promi
   return membership.rowCount === 1;
 }
 
-export async function createSession(userId: string, reply: FastifyReply, db: Pick<PoolClient, "query"> = pool): Promise<void> {
+export async function createSession(userId: string, reply: FastifyReply, db: Pick<PoolClient, "query"> = pool): Promise<string> {
   const token = randomBytes(32).toString("base64url");
+  const key = tokenHash(token);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
   await db.query("DELETE FROM user_sessions WHERE expires_at <= now()");
   await db.query(
     "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)",
-    [userId, tokenHash(token), expiresAt],
+    [userId, key, expiresAt],
   );
   reply.header(
     "set-cookie",
     `${COOKIE_NAME}=${token}; ${cookieAttributes}; Max-Age=${SESSION_DAYS * 86_400}`,
   );
+  return key;
 }
 
 export function onSessionRevoked(key: string, close: () => void): () => void {

@@ -7,6 +7,15 @@ function subscribe(notify: () => void) {
   return () => window.removeEventListener("hashchange", notify);
 }
 
+export function useUrlHash() {
+  return useSyncExternalStore(subscribe, () => location.hash, () => "");
+}
+
+export function isInvitationHash(hash: string) {
+  return /^#[A-Za-z0-9_-]{43}$/.test(hash);
+}
+
 export function useInvitationHash() {
-  return useSyncExternalStore(subscribe, () => /^#[A-Za-z0-9_-]{43}$/.test(location.hash) ? location.hash : "", () => "");
+  const hash = useUrlHash();
+  return isInvitationHash(hash) ? hash : "";
 }
