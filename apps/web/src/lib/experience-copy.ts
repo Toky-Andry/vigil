@@ -38,7 +38,7 @@ type Copy = {
     open: string;
   };
   events: { title: string; detail: string }[];
-  legend: { healthy: string; warning: string; critical: string; hint: string };
+  legend: { healthy: string; warning: string; critical: string; hint: string; global: string };
   footer: { note: string; source: string };
 };
 
@@ -132,6 +132,7 @@ const fr: Copy = {
     warning: "Dérive",
     critical: "Alerte",
     hint: "Glissez pour orbiter · cliquez un bâtiment",
+    global: "Vue globale",
   },
   footer: {
     note: "Démo · aucun serveur réel n’est supervisé",
@@ -229,6 +230,7 @@ const en: Copy = {
     warning: "Drifting",
     critical: "Alert",
     hint: "Drag to orbit · click a building",
+    global: "Global view",
   },
   footer: {
     note: "Demo · no real server is monitored",

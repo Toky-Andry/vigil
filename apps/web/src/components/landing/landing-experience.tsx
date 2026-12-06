@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bell,
   Clock3,
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -67,6 +68,8 @@ export function LandingExperience({ locale }: { locale: Locale }) {
 
   const [phase, setPhase] = useState<Phase>("alert");
   const [view, setView] = useState<SceneView>("city");
+  const [isOverview, setIsOverview] = useState(true);
+  const [overviewNonce, setOverviewNonce] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [selectedId, setSelectedId] = useState(SCENARIO_SERVER_ID);
@@ -119,12 +122,19 @@ export function LandingExperience({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (!started || reduced || phase !== "alert") return;
     setSelectedId(SCENARIO_SERVER_ID);
+    setIsOverview(false);
     setFocusNonce((value) => value + 1);
   }, [phase, started, reduced]);
 
   function selectServer(id: string) {
     setSelectedId(id);
+    setIsOverview(false);
     setFocusNonce((value) => value + 1);
+  }
+
+  function resetView() {
+    setIsOverview(true);
+    setOverviewNonce((value) => value + 1);
   }
 
   function startScenario() {
@@ -132,6 +142,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
     setPhase("baseline");
     setPlaying(true);
     setSelectedId(SCENARIO_SERVER_ID);
+    setIsOverview(false);
     setFocusNonce((value) => value + 1);
     setTick((value) => value + 1);
   }
@@ -196,6 +207,8 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                     locale={locale}
                     phase={phase}
                     view={view}
+                    overview={isOverview}
+                    overviewNonce={overviewNonce}
                     selectedId={selectedId}
                     focusNonce={focusNonce}
                     reduced={reduced}
@@ -226,6 +239,14 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                     </button>
                   ))}
                 </div>
+                {started && phase === "alert" && (
+                  <div className={styles.cityToast} role="status">
+                    <strong>{s.panel.incidentTitle}</strong>
+                    <span>
+                      {selected.name} · {s.panel.cpu} {cpu}%
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className={styles.cityDetail}>
@@ -242,6 +263,14 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                   <div>
                     <span>{s.panel.cpu}</span>
                     <b>{cpu}%</b>
+                  </div>
+                  <div>
+                    <span>{s.panel.ram}</span>
+                    <b>{Math.round(metrics.ram)}%</b>
+                  </div>
+                  <div>
+                    <span>{s.panel.disk}</span>
+                    <b>{Math.round(metrics.disk)}%</b>
                   </div>
                   <div>
                     <span>{s.panel.ewma}</span>
@@ -271,6 +300,15 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                   <button
                     type="button"
                     className={styles.cityReplay}
+                    onClick={resetView}
+                    aria-label={s.legend.global}
+                  >
+                    <Maximize2 size={12} aria-hidden="true" />
+                    <span>{s.legend.global}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.cityReplay}
                     onClick={startScenario}
                     disabled={reduced}
                   >
@@ -289,6 +327,13 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                   </button>
                 </div>
               </div>
+            </div>
+
+            <div className={styles.cityDetailCompact}>
+              <strong>{selected.name}</strong>
+              <span>{s.status[status]}</span>
+              <b>{cpu}%</b>
+              <b data-hot={metrics.ewma > 4}>+{metrics.ewma.toFixed(1)}σ</b>
             </div>
 
             <p className={styles.cityHint}>

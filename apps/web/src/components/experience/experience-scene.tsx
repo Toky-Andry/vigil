@@ -40,6 +40,8 @@ type SceneProps = {
   locale: Locale;
   phase: Phase;
   view: SceneView;
+  overview: boolean;
+  overviewNonce: number;
   selectedId: string;
   focusNonce: number;
   reduced: boolean;
@@ -66,20 +68,30 @@ export function ExperienceScene(props: SceneProps) {
   );
 }
 
-function City({ locale, phase, view, selectedId, focusNonce, reduced, onSelect }: SceneProps) {
+function City({
+  locale,
+  phase,
+  view,
+  selectedId,
+  focusNonce,
+  overview,
+  overviewNonce,
+  reduced,
+  onSelect,
+}: SceneProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const windows = useWindowTexture();
   const glow = useGlowTexture();
   const selected = DEMO_SERVERS.find((server) => server.id === selectedId) ?? DEMO_SERVERS[0];
   const [focusX, focusZ] = scenePosition(selected);
-  const focusTarget = useMemo<[number, number, number]>(
-    () => [focusX, 1.35, focusZ],
-    [focusX, focusZ],
-  );
+  const focusTarget: [number, number, number] = overview
+    ? [0, 1.15, 0]
+    : [focusX, 1.35, focusZ];
+  const cameraNonce = overview ? overviewNonce : focusNonce;
 
   return (
     <>
-      <CameraRig target={focusTarget} nonce={focusNonce} reduced={reduced} />
+      <CameraRig target={focusTarget} nonce={cameraNonce} reduced={reduced} />
       <Ground />
       <Grid
         position={[0, 0.002, 0]}
@@ -145,6 +157,7 @@ function City({ locale, phase, view, selectedId, focusNonce, reduced, onSelect }
           from={DEMO_SERVERS[from]}
           to={DEMO_SERVERS[to]}
           graph={view === "graph"}
+          phase={phase}
         />
       ))}
     </>
@@ -705,7 +718,17 @@ function CoreLink({
   );
 }
 
-function MeshLink({ from, to, graph }: { from: DemoServer; to: DemoServer; graph: boolean }) {
+function MeshLink({
+  from,
+  to,
+  graph,
+  phase,
+}: {
+  from: DemoServer;
+  to: DemoServer;
+  graph: boolean;
+  phase: Phase;
+}) {
   const curve = useMemo(() => {
     const [x1, z1] = scenePosition(from);
     const [x2, z2] = scenePosition(to);
@@ -719,9 +742,20 @@ function MeshLink({ from, to, graph }: { from: DemoServer; to: DemoServer; graph
   }, [from, to]);
 
   const points = useMemo(() => curve.getPoints(28), [curve]);
+  const lineRef = useRef<any>(null);
+
+  useFrame(({ clock }) => {
+    const line = lineRef.current;
+    if (!line?.material) return;
+    const base = phase === "alert" ? 0.42 : graph ? 0.3 : 0.17;
+    const pulse =
+      phase === "alert" ? 0.18 * (0.5 + 0.5 * Math.sin(clock.elapsedTime * 5 + from.seed * 2)) : 0;
+    line.material.opacity = Math.min(1, base + pulse);
+  });
 
   return (
     <Line
+      ref={lineRef}
       points={points}
       color="#2a7a9e"
       lineWidth={graph ? 1.15 : 1}
@@ -752,10 +786,18 @@ function CameraRig({
   );
   const desired = useMemo(() => {
     const [x, , z] = target;
+    const portrait = size.width / size.height < 0.9;
+    // Vue globale : on garde la position de caméra initiale au-dessus de la ville.
+    if (Math.hypot(x, z) < 0.5) {
+      return new THREE.Vector3(
+        portrait ? 15.5 : 8.6,
+        portrait ? 12.5 : 7.4,
+        portrait ? 18.5 : 10.6,
+      );
+    }
     const length = Math.hypot(x, z) || 1;
     const dx = x / length;
     const dz = z / length;
-    const portrait = size.width / size.height < 0.9;
     const offset = portrait ? 1.6 : 1;
     return new THREE.Vector3(
       x + (dx * 2.7 - dz * 1.8) * offset,
