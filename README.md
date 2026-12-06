@@ -36,15 +36,13 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 3. Sur une base vide uniquement, appliquez les scripts SQL dans l'ordre :
 
    ```powershell
-   Get-Content infra\db\001_init.sql | docker exec -i vigil-db psql -U vigil -d vigil
-   Get-Content infra\db\002_indexes.sql | docker exec -i vigil-db psql -U vigil -d vigil
-   Get-Content infra\db\003_alerts.sql | docker exec -i vigil-db psql -U vigil -d vigil
-   Get-Content infra\db\004_auth.sql | docker exec -i vigil-db psql -U vigil -d vigil
-   Get-Content infra\db\005_workspaces.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-   Get-Content infra\db\006_email_verification.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-   Get-Content infra\db\007_google_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-   Get-Content infra\db\008_github_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-   Get-Content infra\db\009_account_deletion.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
+   npm --prefix apps/api run db:migrate
+   ```
+
+   Le migrateur applique les fichiers de `infra/db` dans l'ordre, enregistre chaque migration dans `schema_migrations` et refuse de les rejouer. Sur une base existante qui contient déjà les tables Vigil, marquez-les comme appliquées sans les rejouer :
+
+   ```powershell
+   npm --prefix apps/api run db:migrate -- --baseline
    ```
 
    Ne les rejouez pas sur une base qui contient déjà les tables Vigil.

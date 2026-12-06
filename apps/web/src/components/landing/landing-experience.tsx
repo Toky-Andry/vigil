@@ -224,7 +224,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
               <div className={styles.cityStageTop}>
                 <span className={styles.clusterChip}>
                   <i />
-                  cluster-eu-west <b>//</b> production-fleet
+                  cluster-eu-west <b>{"//"}</b> production-fleet
                 </span>
                 <div className={styles.viewSwitch} role="group" aria-label={s.view.label}>
                   {(["city", "graph"] as const).map((item) => (

@@ -54,6 +54,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
           <div className={styles.headerActions}>
             <div className={styles.lang} role="group" aria-label={t.header.language}>
               {/* Rechargement complet : évite de garder deux scènes WebGL en cache. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a
                 href="/"
                 aria-current={locale === "fr" ? "page" : undefined}

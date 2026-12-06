@@ -742,6 +742,7 @@ function MeshLink({
   }, [from, to]);
 
   const points = useMemo(() => curve.getPoints(28), [curve]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const lineRef = useRef<any>(null);
 
   useFrame(({ clock }) => {

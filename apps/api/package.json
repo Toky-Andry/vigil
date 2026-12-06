@@ -12,6 +12,7 @@
     "test:servers": "tsx --test test/servers.test.ts",
     "test:experiments": "tsx --test test/experiments.test.ts",
     "experiment:replay": "tsx --env-file=.env scripts/replay.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env src/scripts/migrate.ts",
     "server:create": "tsx --env-file=.env src/scripts/create-server.ts",
     "user:create": "tsx --env-file=.env src/scripts/create-user.ts"
   },
