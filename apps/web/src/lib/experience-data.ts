@@ -1,6 +1,7 @@
 import type { Locale } from "./landing-copy";
 
 export type Phase = "baseline" | "drift" | "alert" | "triage";
+export type SceneView = "city" | "graph";
 export type ServerStatus = "healthy" | "warning" | "critical";
 export type RoleKey = "edge" | "api" | "database" | "cache" | "worker" | "queue" | "replica";
 export type CityName = Record<Locale, string>;

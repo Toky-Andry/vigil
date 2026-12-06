@@ -13,6 +13,7 @@ import {
   towerHeight,
   type DemoServer,
   type Phase,
+  type SceneView,
   type ServerStatus,
 } from "@/lib/experience-data";
 import type { Locale } from "@/lib/landing-copy";
@@ -38,6 +39,7 @@ const MESH_LINKS: [number, number][] = [
 type SceneProps = {
   locale: Locale;
   phase: Phase;
+  view: SceneView;
   selectedId: string;
   focusNonce: number;
   reduced: boolean;
@@ -64,7 +66,7 @@ export function ExperienceScene(props: SceneProps) {
   );
 }
 
-function City({ locale, phase, selectedId, focusNonce, reduced, onSelect }: SceneProps) {
+function City({ locale, phase, view, selectedId, focusNonce, reduced, onSelect }: SceneProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const windows = useWindowTexture();
   const glow = useGlowTexture();
@@ -94,21 +96,36 @@ function City({ locale, phase, selectedId, focusNonce, reduced, onSelect }: Scen
 
       <Core reduced={reduced} />
 
-      {DEMO_SERVERS.map((server) => (
-        <ServerTower
-          key={server.id}
-          server={server}
-          phase={phase}
-          locale={locale}
-          selected={server.id === selectedId}
-          hovered={server.id === hoveredId}
-          reduced={reduced}
-          windows={windows}
-          glow={glow}
-          onSelect={onSelect}
-          onHover={setHoveredId}
-        />
-      ))}
+      {DEMO_SERVERS.map((server) =>
+        view === "city" ? (
+          <ServerTower
+            key={server.id}
+            server={server}
+            phase={phase}
+            locale={locale}
+            selected={server.id === selectedId}
+            hovered={server.id === hoveredId}
+            reduced={reduced}
+            windows={windows}
+            glow={glow}
+            onSelect={onSelect}
+            onHover={setHoveredId}
+          />
+        ) : (
+          <GraphNode
+            key={server.id}
+            server={server}
+            phase={phase}
+            locale={locale}
+            selected={server.id === selectedId}
+            hovered={server.id === hoveredId}
+            reduced={reduced}
+            glow={glow}
+            onSelect={onSelect}
+            onHover={setHoveredId}
+          />
+        ),
+      )}
 
       {DEMO_SERVERS.map((server) => (
         <CoreLink
@@ -118,11 +135,17 @@ function City({ locale, phase, selectedId, focusNonce, reduced, onSelect }: Scen
           selected={server.id === selectedId}
           reduced={reduced}
           glow={glow}
+          graph={view === "graph"}
         />
       ))}
 
       {MESH_LINKS.map(([from, to]) => (
-        <MeshLink key={`mesh-${from}-${to}`} from={DEMO_SERVERS[from]} to={DEMO_SERVERS[to]} />
+        <MeshLink
+          key={`mesh-${from}-${to}`}
+          from={DEMO_SERVERS[from]}
+          to={DEMO_SERVERS[to]}
+          graph={view === "graph"}
+        />
       ))}
     </>
   );
@@ -443,6 +466,147 @@ function ServerTower({
   );
 }
 
+type GraphNodeProps = {
+  server: DemoServer;
+  phase: Phase;
+  locale: Locale;
+  selected: boolean;
+  hovered: boolean;
+  reduced: boolean;
+  glow: THREE.Texture | null;
+  onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
+};
+
+function GraphNode({
+  server,
+  phase,
+  locale,
+  selected,
+  hovered,
+  reduced,
+  glow,
+  onSelect,
+  onHover,
+}: GraphNodeProps) {
+  const [x, z] = scenePosition(server);
+  const status = statusFor(server, phase);
+  const metrics = metricFor(server, phase);
+  const color = STATUS_COLORS[status];
+  const nodeY = 0.72 + (metrics.cpu / 100) * 2.1;
+  const ring = useRef<THREE.Mesh>(null);
+
+  // L'anneau ouvert tourne autour du nœud : le graphe reste vivant sans
+  // ajouter de bâtiments ni de particules supplémentaires.
+  useFrame(({ clock }) => {
+    if (!ring.current || reduced) return;
+    ring.current.rotation.z = clock.elapsedTime * (selected ? 0.55 : 0.25);
+  });
+
+  return (
+    <group
+      position={[x, 0, z]}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        onHover(server.id);
+      }}
+      onPointerOut={() => onHover(null)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect(server.id);
+      }}
+    >
+      <mesh position={[0, 0.05, 0]}>
+        <cylinderGeometry args={[0.34, 0.38, 0.06, 24]} />
+        <meshStandardMaterial
+          color="#08111f"
+          metalness={0.6}
+          roughness={0.4}
+          emissive={color}
+          emissiveIntensity={0.08}
+        />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.085, 0]}>
+        <ringGeometry args={[0.27, 0.31, 48]} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={selected ? 0.95 : hovered ? 0.7 : 0.35}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      <Line
+        points={[new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0, nodeY, 0)]}
+        color={color}
+        lineWidth={selected ? 1.6 : 1}
+        transparent
+        opacity={selected ? 0.8 : 0.32}
+        depthWrite={false}
+      />
+
+      {glow && (
+        <sprite position={[0, nodeY, 0]} scale={selected ? 0.5 : hovered ? 0.42 : 0.32}>
+          <spriteMaterial
+            map={glow}
+            color={color}
+            transparent
+            opacity={status === "critical" ? 0.8 : 0.55}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </sprite>
+      )}
+
+      <mesh position={[0, nodeY, 0]}>
+        <icosahedronGeometry args={[selected ? 0.2 : 0.16, 1]} />
+        <meshStandardMaterial
+          color="#0b1c2b"
+          emissive={color}
+          emissiveIntensity={selected ? 2 : 1.3}
+          metalness={0.7}
+          roughness={0.3}
+        />
+      </mesh>
+
+      <mesh ref={ring} rotation-x={Math.PI / 2} position={[0, nodeY, 0]}>
+        <torusGeometry args={[0.28, 0.009, 8, 40, Math.PI * 1.35]} />
+        <meshBasicMaterial color={color} transparent opacity={selected ? 0.7 : 0.4} />
+      </mesh>
+
+      {status === "critical" && (
+        <group>
+          <pointLight position={[0, nodeY, 0]} color={color} intensity={4} distance={3} decay={2} />
+          <AlertPulse color={color} reduced={reduced} />
+        </group>
+      )}
+
+      <group position={[0, nodeY + 0.42, 0]}>
+        {(selected || hovered) && (
+          <Html
+            center
+            distanceFactor={9}
+            zIndexRange={[4, 0]}
+            style={{ pointerEvents: "none" }}
+          >
+            <div className={styles.sceneLabel} data-status={status}>
+              <span>{server.name}</span>
+              <small>{server.city[locale]}</small>
+              <b>{Math.round(metrics.cpu)}%</b>
+            </div>
+          </Html>
+        )}
+      </group>
+
+      {/* Zone de clic large, invisible mais raycastable. */}
+      <mesh position={[0, 1.25, 0]}>
+        <cylinderGeometry args={[0.5, 0.5, 2.5, 12]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 function AlertPulse({ color, reduced }: { color: string; reduced: boolean }) {
   const first = useRef<THREE.Mesh>(null);
   const second = useRef<THREE.Mesh>(null);
@@ -483,12 +647,14 @@ function CoreLink({
   selected,
   reduced,
   glow,
+  graph,
 }: {
   server: DemoServer;
   phase: Phase;
   selected: boolean;
   reduced: boolean;
   glow: THREE.Texture | null;
+  graph: boolean;
 }) {
   const [x, z] = scenePosition(server);
   const status = statusFor(server, phase);
@@ -518,9 +684,9 @@ function CoreLink({
       <Line
         points={points}
         color={color}
-        lineWidth={1}
+        lineWidth={graph ? 1.25 : 1}
         transparent
-        opacity={active ? 0.62 : selected ? 0.4 : 0.23}
+        opacity={active ? 0.62 : selected ? 0.4 : graph ? 0.36 : 0.23}
         depthWrite={false}
       />
       {glow && (
@@ -539,7 +705,7 @@ function CoreLink({
   );
 }
 
-function MeshLink({ from, to }: { from: DemoServer; to: DemoServer }) {
+function MeshLink({ from, to, graph }: { from: DemoServer; to: DemoServer; graph: boolean }) {
   const curve = useMemo(() => {
     const [x1, z1] = scenePosition(from);
     const [x2, z2] = scenePosition(to);
@@ -555,7 +721,14 @@ function MeshLink({ from, to }: { from: DemoServer; to: DemoServer }) {
   const points = useMemo(() => curve.getPoints(28), [curve]);
 
   return (
-    <Line points={points} color="#2a7a9e" lineWidth={1} transparent opacity={0.17} depthWrite={false} />
+    <Line
+      points={points}
+      color="#2a7a9e"
+      lineWidth={graph ? 1.15 : 1}
+      transparent
+      opacity={graph ? 0.3 : 0.17}
+      depthWrite={false}
+    />
   );
 }
 

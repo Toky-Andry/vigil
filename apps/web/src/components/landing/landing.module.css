@@ -331,6 +331,11 @@
   position: relative;
   width: 100%;
   height: 100%;
+  transform: translateY(calc(var(--globe-progress, 0) * -14px))
+    scale(calc(1 + var(--globe-progress, 0) * 0.1));
+  transform-origin: 55% 45%;
+  opacity: calc(1 - var(--globe-progress, 0) * 0.5);
+  will-change: transform, opacity;
 }
 /* R3F insère un ou deux wrappers entre le conteneur et le canvas. */
 .globe > div {
@@ -1357,6 +1362,11 @@
   background: #050810;
   box-shadow: 0 30px 80px -45px rgba(0, 0, 0, 0.95);
   isolation: isolate;
+  transform: translateY(14px);
+}
+.cityStage[data-visible="true"] {
+  transform: none;
+  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .cityCanvas {
   position: absolute;
@@ -1402,7 +1412,40 @@
   top: 0.8rem;
   left: 0.8rem;
   z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
   pointer-events: none;
+}
+.viewSwitch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(7, 11, 18, 0.78);
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+}
+.viewSwitch button {
+  padding: 0.22rem 0.45rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #7c8aa0;
+  font: 8.5px/1.3 var(--font-jetbrains), monospace;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
+}
+.viewSwitch button:hover {
+  color: white;
+}
+.viewSwitch button[data-active="true"] {
+  background: rgba(34, 211, 238, 0.14);
+  color: #a5f3fc;
 }
 .clusterChip {
   display: inline-flex;
@@ -1678,6 +1721,12 @@
 }
 .proofCta:hover {
   color: #bae6fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cityStage {
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

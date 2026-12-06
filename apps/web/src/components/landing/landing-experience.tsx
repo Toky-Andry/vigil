@@ -22,6 +22,7 @@ import {
   serverById,
   statusFor,
   type Phase,
+  type SceneView,
   type ServerStatus,
 } from "@/lib/experience-data";
 import { experienceCopy } from "@/lib/experience-copy";
@@ -65,6 +66,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
   const reduced = useReducedMotion();
 
   const [phase, setPhase] = useState<Phase>("alert");
+  const [view, setView] = useState<SceneView>("city");
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [selectedId, setSelectedId] = useState(SCENARIO_SERVER_ID);
@@ -185,6 +187,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
             <div
               ref={stageRef}
               className={styles.cityStage}
+              data-visible={visible ? "true" : undefined}
               aria-label={s.intro.title}
             >
               <div className={styles.cityCanvas}>
@@ -192,6 +195,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                   <ExperienceScene
                     locale={locale}
                     phase={phase}
+                    view={view}
                     selectedId={selectedId}
                     focusNonce={focusNonce}
                     reduced={reduced}
@@ -209,6 +213,19 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                   <i />
                   cluster-eu-west <b>//</b> production-fleet
                 </span>
+                <div className={styles.viewSwitch} role="group" aria-label={s.view.label}>
+                  {(["city", "graph"] as const).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      data-active={view === item}
+                      aria-pressed={view === item}
+                      onClick={() => setView(item)}
+                    >
+                      {s.view[item]}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className={styles.cityDetail}>

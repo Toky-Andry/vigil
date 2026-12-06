@@ -5,6 +5,7 @@ type Copy = {
   htmlLang: string;
   header: { back: string; dashboard: string; experience: string; language: string };
   intro: { eyebrow: string; title: string; body: string; badge: string };
+  view: { label: string; city: string; graph: string };
   scenario: {
     title: string;
     subtitle: string;
@@ -55,6 +56,7 @@ const fr: Copy = {
     body: "Chaque bâtiment est un serveur, chaque lien est un flux. Une dérive CPU se joue sous vos yeux : la ville s’allume, EWMA la repère, la caméra la suit.",
     badge: "Données synthétiques · scénario contrôlé",
   },
+  view: { label: "Vue", city: "Ville", graph: "Graphe" },
   scenario: {
     title: "Scénario · saturation CPU",
     subtitle: "api-fra-02 · Francfort",
@@ -151,6 +153,7 @@ const en: Copy = {
     body: "Every building is a server, every link is a stream. A CPU drift plays out in front of you: the city lights up, EWMA catches it, the camera follows.",
     badge: "Synthetic data · controlled scenario",
   },
+  view: { label: "View", city: "City", graph: "Graph" },
   scenario: {
     title: "Scenario · CPU saturation",
     subtitle: "api-fra-02 · Frankfurt",
