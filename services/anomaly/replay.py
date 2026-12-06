@@ -3,6 +3,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import random
 import uuid
 
@@ -11,7 +12,16 @@ import httpx
 import anomaly_service as detector
 
 
-SCENARIOS = [("cpu", 370), ("memory", 370), ("disk", 670), ("agent_offline", 90)]
+SCENARIOS = [
+    ("cpu", 370),
+    ("memory", 370),
+    ("disk", 670),
+    ("memory_leak", 600),
+    ("disk_drift", 600),
+    ("noise", 300),
+    ("diurnal", 1200),
+    ("agent_offline", 90),
+]
 METRIC = {"cpu": "cpu_pct", "memory": "ram_pct", "disk": "disk_pct"}
 EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
 SEEDS = (41, 42, 43)
@@ -41,6 +51,8 @@ async def main():
         for second in range(-10 * warmup, start, 10):
             tick = {"time": time_at(second), "samples": [], "events": []}
             scenario = next((name for name, a, b in schedule if a <= second <= b), None)
+            scenario_start = next((a for name, a, b in schedule if name == scenario), None)
+            tick_index = 0 if scenario_start is None else (second - scenario_start) // 10
             if second == 0:
                 for state in detector.states.values():
                     detector.fit_iforest(state)
@@ -55,6 +67,15 @@ async def main():
                 }
                 if scenario in METRIC:
                     row[METRIC[scenario]] = rng.uniform(94, 98)
+                elif scenario == "memory_leak":
+                    row["ram_pct"] = min(99, 63 + 0.5 * tick_index)
+                elif scenario == "disk_drift":
+                    row["disk_pct"] = min(99, 39.2 + 0.3 * tick_index)
+                elif scenario == "diurnal":
+                    phase = 2 * math.pi * (second % 86400) / 86400
+                    row["cpu_pct"] = max(5, 16 + 12 * math.sin(phase))
+                    row["ram_pct"] = max(40, 65 + 8 * math.sin(phase + 1))
+                # "noise" leaves everything in its normal band
                 await detector.process_row(client, row, detect=second >= 0)
                 tick["samples"].append(row)
             ticks.append(tick)

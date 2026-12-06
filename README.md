@@ -273,6 +273,30 @@ Dans **Detection methods**, choisissez le serveur et le scénario, puis cliquez 
 
 Pour rejouer douze essais synthétiques dans un schéma PostgreSQL temporaire, lancez `npm --prefix apps/api run experiment:replay`. Si plusieurs comptes existent, ajoutez `-- adresse@exemple.com` pour choisir les règles à utiliser. Le protocole, les résultats mesurés et les commandes d’export figurent dans le [guide des expériences](services/anomaly/README.md).
 
+## Agent en service (Linux)
+
+Sur un hôte Linux, l’agent peut tourner comme service systemd. Exemple de fichier `/etc/systemd/system/vigil-agent.service` :
+
+```ini
+[Unit]
+Description=Vigil agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/vigil/apps/agent
+EnvironmentFile=/opt/vigil/apps/agent/.env
+ExecStart=/usr/bin/npm run start
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Activez-le avec `sudo systemctl daemon-reload && sudo systemctl enable --now vigil-agent`. Les journaux sont accessibles via `journalctl -u vigil-agent -f`.
+
 ## Fichiers locaux et secrets
 
 Les fichiers `.env`, les clés d'agent et le jeton interne sont locaux et ignorés par Git. Ne faites pas `git add -f` sur ces fichiers. `.env.example` contient des exemples, pas des secrets réels.

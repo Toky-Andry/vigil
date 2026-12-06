@@ -173,12 +173,6 @@ export function IncidentDetailView({ id }: { id: string }) {
             )}
           </section>
 
-          {incident.ai_summary && (
-            <section className="rounded-lg border border-border bg-surface p-4">
-              <h2 className="font-semibold">Résumé</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">{incident.ai_summary}</p>
-            </section>
-          )}
         </div>
 
         <aside className="space-y-5">

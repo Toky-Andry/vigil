@@ -14,7 +14,7 @@ def display(value, spec, suffix=""):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Évaluer les méthodes de détection Vigil")
-    parser.add_argument("--format", choices=("text", "json"), default="text")
+    parser.add_argument("--format", choices=("text", "json", "csv"), default="text")
     args = parser.parse_args()
     token = internal_token()
     if len(token) < 32:
@@ -35,6 +35,17 @@ def main() -> None:
         result[method] = values
     if args.format == "json":
         print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
+    if args.format == "csv":
+        print("method,detected_experiments,experiments,recall,event_precision,false_alerts_per_day,mean_detection_delay_s")
+        for method, values in result.items():
+            print(
+                f"{method},{values['detected_experiments']},{values['experiments']},"
+                f"{values['recall'] if values['recall'] is not None else ''},"
+                f"{values['event_precision'] if values['event_precision'] is not None else ''},"
+                f"{values['false_alerts_per_day'] if values['false_alerts_per_day'] is not None else ''},"
+                f"{values['mean_detection_delay_s'] if values['mean_detection_delay_s'] is not None else ''}"
+            )
         return
     print("Méthode     Essais détectés   Rappel   Précision   Non attribués/jour-serveur   Délai moyen")
     for method, values in result.items():

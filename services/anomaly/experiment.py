@@ -15,7 +15,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Enregistrer une expérience de panne Vigil")
     parser.add_argument("action", choices=("start", "end"))
     parser.add_argument("--server", help="UUID du serveur (pour start)")
-    parser.add_argument("--scenario", choices=("cpu", "memory", "disk", "agent_offline", "other"))
+    parser.add_argument("--scenario", choices=("cpu", "memory", "disk", "memory_leak", "disk_drift", "noise", "diurnal", "agent_offline", "other"))
     parser.add_argument("--id", help="UUID de l'expérience (pour end)")
     args = parser.parse_args()
 
