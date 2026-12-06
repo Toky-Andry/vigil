@@ -110,36 +110,37 @@ function City({
 
       <Core reduced={reduced} />
 
-      {DEMO_SERVERS.map((server) =>
-        view === "city" ? (
-          <ServerTower
-            key={server.id}
-            server={server}
-            phase={phase}
-            locale={locale}
-            selected={server.id === selectedId}
-            hovered={server.id === hoveredId}
-            reduced={reduced}
-            windows={windows}
-            glow={glow}
-            onSelect={onSelect}
-            onHover={setHoveredId}
-          />
-        ) : (
-          <GraphNode
-            key={server.id}
-            server={server}
-            phase={phase}
-            locale={locale}
-            selected={server.id === selectedId}
-            hovered={server.id === hoveredId}
-            reduced={reduced}
-            glow={glow}
-            onSelect={onSelect}
-            onHover={setHoveredId}
-          />
-        ),
-      )}
+      {DEMO_SERVERS.map((server) => (
+        <group key={server.id}>
+          <group visible={view === "city"}>
+            <ServerTower
+              server={server}
+              phase={phase}
+              locale={locale}
+              selected={server.id === selectedId}
+              hovered={server.id === hoveredId}
+              reduced={reduced}
+              windows={windows}
+              glow={glow}
+              onSelect={onSelect}
+              onHover={setHoveredId}
+            />
+          </group>
+          <group visible={view === "graph"}>
+            <GraphNode
+              server={server}
+              phase={phase}
+              locale={locale}
+              selected={server.id === selectedId}
+              hovered={server.id === hoveredId}
+              reduced={reduced}
+              glow={glow}
+              onSelect={onSelect}
+              onHover={setHoveredId}
+            />
+          </group>
+        </group>
+      ))}
 
       {DEMO_SERVERS.map((server) => (
         <CoreLink
