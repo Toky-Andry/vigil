@@ -15,7 +15,7 @@ test("Google réutilise les sessions Vigil, sans fusion implicite des comptes", 
   try {
     await admin.query("CREATE SCHEMA " + schema);
     await admin.query("SET search_path TO " + schema);
-    for (const name of ["001_init", "003_alerts", "004_auth", "005_workspaces", "006_email_verification", "007_google_auth"]) {
+    for (const name of ["001_init", "003_alerts", "004_auth", "005_workspaces", "006_email_verification", "007_google_auth", "008_github_auth"]) {
       await admin.query(await readFile(new URL(`../../../infra/db/${name}.sql`, import.meta.url), "utf8"));
     }
     const url = new URL(connectionString);

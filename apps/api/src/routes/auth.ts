@@ -4,10 +4,14 @@ import { adminCredentials, hashPassword, createSession, destroySession, findSess
 import { corsOrigins } from "../config.js";
 import { pool } from "../db.js";
 import { confirmVerification, requestVerification, sendVerification, verificationInfo, type SendVerification } from "../email-verification.js";
-import { googleRoutes } from "./google.js";
-import type { GoogleProvider } from "../google-identity.js";
+import { oauthRoutes } from "./oauth.js";
+import { configuredGoogle } from "../google-identity.js";
+import { configuredGithub } from "../github-identity.js";
+import type { OAuthProvider } from "../oauth-identity.js";
 
-export async function authRoutes(app: FastifyInstance, options: { sendVerification?: SendVerification; google?: GoogleProvider } = {}) {
+export async function authRoutes(
+  app: FastifyInstance, options: { sendVerification?: SendVerification; google?: OAuthProvider; github?: OAuthProvider } = {},
+) {
   const send = options.sendVerification ?? sendVerification;
   app.addHook("onRequest", async (req, reply) => {
     reply.header("cache-control", "no-store");
@@ -101,5 +105,6 @@ export async function authRoutes(app: FastifyInstance, options: { sendVerificati
     return reply.code(204).send();
   });
 
-  await app.register(googleRoutes, { prefix: "/auth/google", provider: options.google, sendVerification: send });
+  await app.register(oauthRoutes, { prefix: "/auth/google", name: "google", provider: options.google ?? configuredGoogle(), sendVerification: send });
+  await app.register(oauthRoutes, { prefix: "/auth/github", name: "github", provider: options.github ?? configuredGithub(), sendVerification: send });
 }

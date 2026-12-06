@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { LoginApiStatus, LoginForm } from "@/components/auth/login-form";
-import { GoogleAction } from "@/components/auth/google-action";
+import { OAuthActions } from "@/components/auth/oauth-actions";
 import { version } from "../../../package.json";
 
 const repository = "https://github.com/Toky-Andry/vigil";
@@ -28,7 +28,7 @@ export function AccountPage({ signup = false }: { signup?: boolean }) {
             <p lang="en" className="mt-1 font-mono text-xs text-slate-400">“Know before it breaks.”</p>
           </div>
           <LoginForm signup={signup} />
-          <GoogleAction mode="signin" />
+          <OAuthActions mode="signin" />
           <p className="mt-6 border-t border-[#263244] pt-4 text-center text-xs leading-relaxed text-slate-400">
             {signup ? "Confirmez votre adresse e-mail pour ouvrir votre espace personnel." : "Votre session reste active pendant sept jours."}
           </p>

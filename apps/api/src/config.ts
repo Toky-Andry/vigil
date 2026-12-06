@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+function validOAuthConfig(id?: string, secret?: string, redirect?: string) {
+  if (!id && !secret && !redirect) return true;
+  return Boolean(id && secret && redirect && (process.env.NODE_ENV !== "production" || redirect.startsWith("https://")));
+}
+
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   PORT: z.coerce.number().int().default(4000),
@@ -12,11 +17,14 @@ const schema = z.object({
   VIGIL_GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
   VIGIL_GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
   VIGIL_GOOGLE_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
-}).refine(config => {
-  const { VIGIL_GOOGLE_CLIENT_ID: id, VIGIL_GOOGLE_CLIENT_SECRET: secret, VIGIL_GOOGLE_REDIRECT_URI: redirect } = config;
-  if (!id && !secret && !redirect) return true;
-  return Boolean(id && secret && redirect && (process.env.NODE_ENV !== "production" || redirect.startsWith("https://")));
-}, "Configurez les trois variables Google et une adresse de retour HTTPS en production");
+  VIGIL_GITHUB_CLIENT_ID: z.string().trim().min(1).optional(),
+  VIGIL_GITHUB_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  VIGIL_GITHUB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
+})
+  .refine(c => validOAuthConfig(c.VIGIL_GOOGLE_CLIENT_ID, c.VIGIL_GOOGLE_CLIENT_SECRET, c.VIGIL_GOOGLE_REDIRECT_URI),
+    "Configurez les trois variables Google et une adresse de retour HTTPS en production")
+  .refine(c => validOAuthConfig(c.VIGIL_GITHUB_CLIENT_ID, c.VIGIL_GITHUB_CLIENT_SECRET, c.VIGIL_GITHUB_REDIRECT_URI),
+    "Configurez les trois variables GitHub et une adresse de retour HTTPS en production");
 
 export const config = schema.parse(process.env);
 export const corsOrigins = config.CORS_ORIGINS.split(",").map((o) => o.trim());

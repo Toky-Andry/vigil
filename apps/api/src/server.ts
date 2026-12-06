@@ -19,7 +19,7 @@ import { requireUser } from "./auth.js";
 const app = Fastify({
   logger: { serializers: { req: (req) => ({
     method: req.method,
-    url: req.url?.startsWith("/api/v1/auth/google/callback?") ? req.url.split("?", 1)[0] : req.url,
+    url: req.url && /^\/api\/v1\/auth\/(google|github)\/callback\?/.test(req.url) ? req.url.split("?", 1)[0] : req.url,
     host: req.host,
     remoteAddress: req.ip,
     remotePort: req.socket?.remotePort,
@@ -56,9 +56,9 @@ await app.register(internalRoutes, { prefix: "/internal/v1" });
 // Require the migration before exposing public registration on an existing installation.
 await pool.query("SELECT workspace_id FROM workspace_members LIMIT 0");
 await pool.query("SELECT user_id FROM email_verifications LIMIT 0");
-if (config.VIGIL_GOOGLE_CLIENT_ID) {
-  await pool.query("SELECT subject FROM google_accounts LIMIT 0");
-  await pool.query("SELECT state_hash FROM google_signins LIMIT 0");
+if (config.VIGIL_GOOGLE_CLIENT_ID || config.VIGIL_GITHUB_CLIENT_ID) {
+  await pool.query("SELECT provider, subject FROM oauth_accounts LIMIT 0");
+  await pool.query("SELECT provider, state_hash FROM oauth_signins LIMIT 0");
 }
 const stopAlerts = startAlertEngine(app.log);
 

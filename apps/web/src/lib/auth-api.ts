@@ -7,6 +7,8 @@ export type CurrentUser = {
   verification?: { expiresInSeconds: number; inboxUrl?: string };
 };
 type Registration = { user: CurrentUser; verificationDelivery: "sent" | "unavailable" | "rate_limited" };
+export type OAuthProvider = "google" | "github";
+export type OAuthStatus = { enabled: boolean; linked: boolean };
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_URL}${path}`, { credentials: "include", cache: "no-store", ...init });
@@ -56,14 +58,14 @@ export function confirmEmail(token: string) {
   });
 }
 
-export async function fetchGoogleStatus(signal: AbortSignal): Promise<{ enabled: boolean; linked: boolean }> {
-  const response = await request("/api/v1/auth/google/status", { signal });
+export async function fetchOAuthStatus(provider: OAuthProvider, signal: AbortSignal): Promise<OAuthStatus> {
+  const response = await request(`/api/v1/auth/${provider}/status`, { signal });
   if (!response.ok) throw new Error(`API ${response.status}`);
   return response.json();
 }
 
-export async function startGoogle(mode: "signin" | "link", invitation?: string): Promise<string> {
-  const response = await request("/api/v1/auth/google/start", {
+export async function startOAuth(provider: OAuthProvider, mode: "signin" | "link", invitation?: string): Promise<string> {
+  const response = await request(`/api/v1/auth/${provider}/start`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ mode, invitation }),

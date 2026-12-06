@@ -6,7 +6,7 @@
     "dev": "tsx watch --env-file=.env src/server.ts",
     "start": "tsx --env-file=.env src/server.ts",
     "typecheck": "tsc --noEmit",
-    "test:auth": "tsx --test test/session.test.ts test/email-verification.test.ts test/google-auth.test.ts",
+    "test:auth": "tsx --test test/session.test.ts test/email-verification.test.ts test/google-auth.test.ts test/github-auth.test.ts",
     "test:settings": "tsx --test test/settings.test.ts",
     "test:workspaces": "tsx --test test/workspaces.test.ts",
     "test:servers": "tsx --test test/servers.test.ts",

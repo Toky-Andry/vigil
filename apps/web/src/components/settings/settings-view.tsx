@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { GoogleAction } from "@/components/auth/google-action";
+import { OAuthActions } from "@/components/auth/oauth-actions";
 import { WorkspaceMembers } from "./workspace-members";
 import { CircleHelp, RefreshCw } from "lucide-react";
 import { fetchAlertRules, fetchApiHealth, saveAlertRule, type AlertRule } from "@/lib/settings-api";
@@ -142,7 +142,7 @@ export function SettingsView() {
           </button>
         </div>
       </div>
-      <GoogleAction mode="link" />
+      <OAuthActions mode="link" />
       <WorkspaceMembers />
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Règles d’alerte fixes</h2>

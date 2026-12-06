@@ -2,12 +2,7 @@ import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
 import { z } from "zod";
 import { loginCredentials } from "./auth.js";
 import { config } from "./config.js";
-
-export type GoogleIdentity = { subject: string; email: string; authoritative: boolean };
-export type GoogleProvider = {
-  authorize(options: { state: string; nonce: string; challenge: string }): string;
-  exchange(code: string, verifier: string, nonce: string): Promise<GoogleIdentity>;
-};
+import type { OAuthProvider } from "./oauth-identity.js";
 
 const claims = z.object({
   sub: z.string().min(1).max(255),
@@ -17,7 +12,7 @@ const claims = z.object({
   nonce: z.string(),
 });
 
-export function configuredGoogle(): GoogleProvider | undefined {
+export function configuredGoogle(): OAuthProvider | undefined {
   const { VIGIL_GOOGLE_CLIENT_ID: clientId, VIGIL_GOOGLE_CLIENT_SECRET: clientSecret, VIGIL_GOOGLE_REDIRECT_URI: redirectUri } = config;
   if (!clientId || !clientSecret || !redirectUri) return;
   const client = new OAuth2Client({ clientId, clientSecret, redirectUri, transporterOptions: { timeout: 10_000 } });
