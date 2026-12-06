@@ -45,6 +45,7 @@ type SceneProps = {
   selectedId: string;
   focusNonce: number;
   reduced: boolean;
+  visible?: boolean;
   onSelect: (id: string) => void;
 };
 
@@ -52,6 +53,7 @@ export function ExperienceScene(props: SceneProps) {
   return (
     <Canvas
       dpr={[1, 1.6]}
+      frameloop={props.visible === false ? "never" : "always"}
       camera={{ position: [8.6, 7.4, 10.6], fov: 38, near: 0.1, far: 60 }}
       gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
     >
@@ -460,20 +462,20 @@ function ServerTower({
       )}
 
       <group ref={label}>
-        {(selected || hovered) && (
-          <Html
-            center
-            distanceFactor={9}
-            zIndexRange={[4, 0]}
-            style={{ pointerEvents: "none" }}
-          >
+        <Html
+          center
+          distanceFactor={9}
+          zIndexRange={[4, 0]}
+          style={{ pointerEvents: "none", opacity: selected || hovered ? 1 : 0 }}
+        >
+          {(selected || hovered) && (
             <div className={styles.sceneLabel} data-status={status}>
               <span>{server.name}</span>
               <small>{server.city[locale]}</small>
               <b>{Math.round(metrics.cpu)}%</b>
             </div>
-          </Html>
-        )}
+          )}
+        </Html>
       </group>
     </group>
   );

@@ -202,19 +202,19 @@ export function LandingExperience({ locale }: { locale: Locale }) {
               aria-label={s.intro.title}
             >
               <div className={styles.cityCanvas}>
-                {visible ? (
-                  <ExperienceScene
-                    locale={locale}
-                    phase={phase}
-                    view={view}
-                    overview={isOverview}
-                    overviewNonce={overviewNonce}
-                    selectedId={selectedId}
-                    focusNonce={focusNonce}
-                    reduced={reduced}
-                    onSelect={selectServer}
-                  />
-                ) : (
+                <ExperienceScene
+                  locale={locale}
+                  phase={phase}
+                  view={view}
+                  overview={isOverview}
+                  overviewNonce={overviewNonce}
+                  selectedId={selectedId}
+                  focusNonce={focusNonce}
+                  reduced={reduced}
+                  visible={visible}
+                  onSelect={selectServer}
+                />
+                {!visible && (
                   <div className={styles.cityLoading}>
                     <span />
                   </div>
