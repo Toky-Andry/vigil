@@ -52,6 +52,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
             <a href="#probleme">{t.nav.problem}</a>
             <a href="#demo">{t.nav.demo}</a>
             <a href="#methodes">{t.nav.methods}</a>
+            <a href={locale === "fr" ? "/experience" : "/en/experience"}>{t.nav.experience}</a>
             <a href="#resultats">{t.nav.results}</a>
             <a href={docs}>{t.nav.docs}</a>
           </nav>

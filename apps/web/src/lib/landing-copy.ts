@@ -2,7 +2,7 @@ export type Locale = "fr" | "en";
 
 type Copy = {
   htmlLang: string;
-  nav: { problem: string; demo: string; methods: string; results: string; docs: string };
+  nav: { problem: string; demo: string; methods: string; results: string; docs: string; experience: string };
   header: { login: string; dashboard: string; register: string; language: string };
   hero: {
     badge: string;
@@ -55,6 +55,7 @@ const fr: Copy = {
     methods: "Méthodes",
     results: "Résultats",
     docs: "Docs",
+    experience: "Expérience",
   },
   header: {
     login: "Se connecter",
@@ -200,6 +201,7 @@ const en: Copy = {
     methods: "Methods",
     results: "Results",
     docs: "Docs",
+    experience: "Experience",
   },
   header: {
     login: "Sign in",
