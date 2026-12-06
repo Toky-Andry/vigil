@@ -598,20 +598,20 @@ function GraphNode({
       )}
 
       <group position={[0, nodeY + 0.42, 0]}>
-        {(selected || hovered) && (
-          <Html
-            center
-            distanceFactor={9}
-            zIndexRange={[4, 0]}
-            style={{ pointerEvents: "none" }}
-          >
+        <Html
+          center
+          distanceFactor={9}
+          zIndexRange={[4, 0]}
+          style={{ pointerEvents: "none", opacity: selected || hovered ? 1 : 0 }}
+        >
+          {(selected || hovered) && (
             <div className={styles.sceneLabel} data-status={status}>
               <span>{server.name}</span>
               <small>{server.city[locale]}</small>
               <b>{Math.round(metrics.cpu)}%</b>
             </div>
-          </Html>
-        )}
+          )}
+        </Html>
       </group>
 
       {/* Zone de clic large, invisible mais raycastable. */}
