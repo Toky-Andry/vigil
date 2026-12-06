@@ -4,8 +4,10 @@ import { adminCredentials, hashPassword, createSession, destroySession, findSess
 import { corsOrigins } from "../config.js";
 import { pool } from "../db.js";
 import { confirmVerification, requestVerification, sendVerification, verificationInfo, type SendVerification } from "../email-verification.js";
+import { googleRoutes } from "./google.js";
+import type { GoogleProvider } from "../google-identity.js";
 
-export async function authRoutes(app: FastifyInstance, options: { sendVerification?: SendVerification } = {}) {
+export async function authRoutes(app: FastifyInstance, options: { sendVerification?: SendVerification; google?: GoogleProvider } = {}) {
   const send = options.sendVerification ?? sendVerification;
   app.addHook("onRequest", async (req, reply) => {
     reply.header("cache-control", "no-store");
@@ -48,12 +50,12 @@ export async function authRoutes(app: FastifyInstance, options: { sendVerificati
     const body = loginCredentials.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "invalid_credentials" });
 
-    const { rows } = await pool.query<{ id: string; email: string; password_hash: string; emailVerified: boolean }>(
+    const { rows } = await pool.query<{ id: string; email: string; password_hash: string | null; emailVerified: boolean }>(
       `SELECT id, email, password_hash, email_verified_at IS NOT NULL AS "emailVerified" FROM users WHERE lower(email) = lower($1)`,
       [body.data.email],
     );
     const user = rows[0];
-    if (!user || !(await verifyPassword(body.data.password, user.password_hash))) {
+    if (!user?.password_hash || !(await verifyPassword(body.data.password, user.password_hash))) {
       return reply.code(401).send({ error: "invalid_credentials" });
     }
 
@@ -98,4 +100,6 @@ export async function authRoutes(app: FastifyInstance, options: { sendVerificati
     await destroySession(req, reply);
     return reply.code(204).send();
   });
+
+  await app.register(googleRoutes, { prefix: "/auth/google", provider: options.google, sendVerification: send });
 }

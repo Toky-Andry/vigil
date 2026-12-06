@@ -56,6 +56,22 @@ export function confirmEmail(token: string) {
   });
 }
 
+export async function fetchGoogleStatus(signal: AbortSignal): Promise<{ enabled: boolean; linked: boolean }> {
+  const response = await request("/api/v1/auth/google/status", { signal });
+  if (!response.ok) throw new Error(`API ${response.status}`);
+  return response.json();
+}
+
+export async function startGoogle(mode: "signin" | "link", invitation?: string): Promise<string> {
+  const response = await request("/api/v1/auth/google/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ mode, invitation }),
+  });
+  if (!response.ok) throw new Error(`API ${response.status}`);
+  return (await response.json()).url;
+}
+
 export async function logout(): Promise<void> {
   const response = await request("/api/v1/auth/logout", { method: "POST" });
   if (!response.ok) throw new Error(`API ${response.status}`);

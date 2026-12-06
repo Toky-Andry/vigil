@@ -42,6 +42,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    Get-Content infra\db\004_auth.sql | docker exec -i vigil-db psql -U vigil -d vigil
    Get-Content infra\db\005_workspaces.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    Get-Content infra\db\006_email_verification.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
+   Get-Content infra\db\007_google_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    ```
 
    Ne les rejouez pas sur une base qui contient déjà les tables Vigil.
@@ -54,7 +55,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
    Le compte le plus ancien devient propriétaire des serveurs, de leur historique et des règles existantes. Les autres comptes disposent chacun d’un espace personnel. Si l’installation contient déjà des serveurs et qu’aucun compte n’existe, créez d’abord le propriétaire avec la commande de l’étape 6.
 
-   Si la migration 005 est déjà appliquée, exécutez uniquement la migration 006 avant de redémarrer l’API. Les comptes existants conservent leurs données et doivent confirmer une fois leur adresse e-mail.
+   Si la migration 005 est déjà appliquée, passez à la migration 006 pour la confirmation par e-mail. Les comptes existants conservent leurs données et doivent confirmer une fois leur adresse. Appliquez la migration 007 après la 006 si vous activez la connexion Google.
 
 4. Installez les dépendances Node, dans chaque dossier :
 
@@ -168,6 +169,31 @@ Dans le tableau de bord, cliquez sur **Ajouter mon premier serveur**. Donnez-lui
 ![Formulaire Nouveau serveur rempli pour web-01, avec une adresse IP d’exemple et le système Ubuntu Server.](docs/captures/premier-serveur.png)
 
 Copiez la clé API affichée avant de cliquer sur **Terminé**. Sur la machine à superviser, collez-la dans `apps/agent/.env`, à la ligne `VIGIL_API_KEY=`. Démarrez l’agent ou redémarrez-le si vous avez changé sa clé. Dans **Servers**, le serveur passe en ligne dès que l’API reçoit ses premières mesures. Cliquez sur son nom pour ouvrir ses courbes.
+
+## Activer la connexion Google
+
+Dans Google Cloud, configurez l’écran de consentement de Vigil dans **Google Auth Platform**. Créez ensuite un client OAuth de type **Application Web** et ajoutez `http://localhost:4000/api/v1/auth/google/callback` aux **URI de redirection autorisés**. Dans une configuration qui utilise une audience de test, ajoutez vos comptes de test si la console le demande. [Configuration Google Auth Platform](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid)
+
+Sur une base existante qui possède déjà la migration 006, appliquez la migration 007 avant de redémarrer l’API.
+
+```powershell
+Get-Content .\infra\db\007_google_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
+```
+
+Renseignez les variables suivantes dans `apps/api/.env`.
+
+```dotenv
+VIGIL_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+VIGIL_GOOGLE_CLIENT_SECRET=your-client-secret
+VIGIL_GOOGLE_REDIRECT_URI=http://localhost:4000/api/v1/auth/google/callback
+VIGIL_WEB_ORIGIN=http://localhost:3000
+```
+
+Après le redémarrage de l’API, ouvrez le site sur `http://localhost:3000`. Un nouveau compte peut utiliser **Continuer avec Google** sur la page de connexion ou d’inscription. Pour une adresse que Google confirme en tant que fournisseur de messagerie, l’accès est immédiat. Si Google ne fait pas autorité sur cette adresse, Vigil envoie son propre lien de confirmation.
+
+Si votre adresse est déjà utilisée par un compte Vigil, connectez-vous avec votre mot de passe. Dans **Settings → Mon compte**, cliquez sur **Associer mon compte Google** et choisissez le compte Google qui correspond à votre adresse vérifiée. Les prochaines connexions Google ouvriront le même espace Vigil. Les invitations en cours reprennent après la connexion ou la confirmation de l’e-mail.
+
+En production, utilisez un client OAuth distinct, l’origine HTTPS du site et l’URI de retour HTTPS de l’API. Gardez le secret du client dans l’environnement de l’API.
 
 ## Partager un espace
 

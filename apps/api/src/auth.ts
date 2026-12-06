@@ -28,7 +28,7 @@ declare module "fastify" {
 
 type Session = { id: string; email: string; emailVerified: boolean; expires_at: Date };
 
-function cookieValue(header: string | undefined, name: string): string | null {
+export function cookieValue(header: string | undefined, name: string): string | null {
   if (!header) return null;
   const prefix = `${name}=`;
   const item = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(prefix));

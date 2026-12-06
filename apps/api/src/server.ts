@@ -16,7 +16,16 @@ import { workspaceRoutes } from "./routes/workspaces.js";
 import { authRoutes } from "./routes/auth.js";
 import { requireUser } from "./auth.js";
 
-const app = Fastify({ logger: true, bodyLimit: 16 * 1024 });
+const app = Fastify({
+  logger: { serializers: { req: (req) => ({
+    method: req.method,
+    url: req.url?.startsWith("/api/v1/auth/google/callback?") ? req.url.split("?", 1)[0] : req.url,
+    host: req.host,
+    remoteAddress: req.ip,
+    remotePort: req.socket?.remotePort,
+  }) } },
+  bodyLimit: 16 * 1024,
+});
 
 app.get("/health", async (_req, reply) => {
   try {
@@ -47,6 +56,10 @@ await app.register(internalRoutes, { prefix: "/internal/v1" });
 // Require the migration before exposing public registration on an existing installation.
 await pool.query("SELECT workspace_id FROM workspace_members LIMIT 0");
 await pool.query("SELECT user_id FROM email_verifications LIMIT 0");
+if (config.VIGIL_GOOGLE_CLIENT_ID) {
+  await pool.query("SELECT subject FROM google_accounts LIMIT 0");
+  await pool.query("SELECT state_hash FROM google_signins LIMIT 0");
+}
 const stopAlerts = startAlertEngine(app.log);
 
 const close = async () => {

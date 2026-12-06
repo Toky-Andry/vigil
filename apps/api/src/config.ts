@@ -9,7 +9,14 @@ const schema = z.object({
   VIGIL_WEB_ORIGIN: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
   VIGIL_SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   VIGIL_MAIL_FROM: z.string().optional(),
-});
+  VIGIL_GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  VIGIL_GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  VIGIL_GOOGLE_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
+}).refine(config => {
+  const { VIGIL_GOOGLE_CLIENT_ID: id, VIGIL_GOOGLE_CLIENT_SECRET: secret, VIGIL_GOOGLE_REDIRECT_URI: redirect } = config;
+  if (!id && !secret && !redirect) return true;
+  return Boolean(id && secret && redirect && (process.env.NODE_ENV !== "production" || redirect.startsWith("https://")));
+}, "Configurez les trois variables Google et une adresse de retour HTTPS en production");
 
 export const config = schema.parse(process.env);
 export const corsOrigins = config.CORS_ORIGINS.split(",").map((o) => o.trim());
