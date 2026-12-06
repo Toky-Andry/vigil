@@ -80,10 +80,5 @@ export function OAuthActions({ mode }: { mode: "signin" | "link" }) {
   });
 
   if (!actions.length) return null;
-  return linking ? (
-    <section className="mt-6 rounded-lg border border-border bg-surface p-4">
-      <h2 className="text-lg font-semibold">Mon compte</h2>
-      <div className="mt-3 space-y-3">{actions}</div>
-    </section>
-  ) : <div className="mt-4 space-y-3">{actions}</div>;
+  return <div className={linking ? "space-y-3" : "mt-4 space-y-3"}>{actions}</div>;
 }

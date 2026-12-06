@@ -126,11 +126,19 @@ export function onSessionRevoked(key: string, close: () => void): () => void {
   return () => sessionEnds.off(key, close);
 }
 
+export function notifySessionRevoked(key: string): void {
+  sessionEnds.emit(key);
+}
+
+export function clearSessionCookie(reply: FastifyReply): void {
+  reply.header("set-cookie", `${COOKIE_NAME}=; ${cookieAttributes}; Max-Age=0`);
+}
+
 export async function destroySession(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const key = sessionKey(req);
   if (key) {
     await pool.query("DELETE FROM user_sessions WHERE token_hash = $1", [key]);
-    sessionEnds.emit(key);
+    notifySessionRevoked(key);
   }
-  reply.header("set-cookie", `${COOKIE_NAME}=; ${cookieAttributes}; Max-Age=0`);
+  clearSessionCookie(reply);
 }

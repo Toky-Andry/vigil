@@ -8,9 +8,10 @@ import { oauthRoutes } from "./oauth.js";
 import { configuredGoogle } from "../google-identity.js";
 import { configuredGithub } from "../github-identity.js";
 import type { OAuthProvider } from "../oauth-identity.js";
+import { accountDeletionRoutes, type SendDeletion } from "./account-deletion.js";
 
 export async function authRoutes(
-  app: FastifyInstance, options: { sendVerification?: SendVerification; google?: OAuthProvider; github?: OAuthProvider } = {},
+  app: FastifyInstance, options: { sendVerification?: SendVerification; sendDeletion?: SendDeletion; google?: OAuthProvider; github?: OAuthProvider } = {},
 ) {
   const send = options.sendVerification ?? sendVerification;
   app.addHook("onRequest", async (req, reply) => {
@@ -107,4 +108,5 @@ export async function authRoutes(
 
   await app.register(oauthRoutes, { prefix: "/auth/google", name: "google", provider: options.google ?? configuredGoogle(), sendVerification: send });
   await app.register(oauthRoutes, { prefix: "/auth/github", name: "github", provider: options.github ?? configuredGithub(), sendVerification: send });
+  await app.register(accountDeletionRoutes, { prefix: "/auth/account", send: options.sendDeletion });
 }

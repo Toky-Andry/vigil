@@ -44,6 +44,7 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    Get-Content infra\db\006_email_verification.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    Get-Content infra\db\007_google_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    Get-Content infra\db\008_github_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
+   Get-Content infra\db\009_account_deletion.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
    ```
 
    Ne les rejouez pas sur une base qui contient déjà les tables Vigil.
@@ -57,6 +58,8 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
    Le compte le plus ancien devient propriétaire des serveurs, de leur historique et des règles existantes. Les autres comptes disposent chacun d’un espace personnel. Si l’installation contient déjà des serveurs et qu’aucun compte n’existe, créez d’abord le propriétaire avec la commande de l’étape 6.
 
    Si la migration 005 est déjà appliquée, passez à la migration 006 pour la confirmation par e-mail. Les comptes existants conservent leurs données et doivent confirmer une fois leur adresse. Pour Google ou GitHub, appliquez ensuite les migrations 007 et 008 dans cet ordre.
+
+   La migration 009 est nécessaire au démarrage de l’API. Sur une installation existante, appliquez-la avant de redémarrer l’API.
 
 4. Installez les dépendances Node, dans chaque dossier :
 
@@ -175,11 +178,12 @@ Copiez la clé API affichée avant de cliquer sur **Terminé**. Sur la machine �
 
 Dans Google Cloud, configurez l’écran de consentement de Vigil dans **Google Auth Platform**. Créez ensuite un client OAuth de type **Application Web** et ajoutez `http://localhost:4000/api/v1/auth/google/callback` aux **URI de redirection autorisés**. Dans une configuration qui utilise une audience de test, ajoutez vos comptes de test si la console le demande. [Configuration Google Auth Platform](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid)
 
-Sur une base existante qui possède déjà la migration 006, appliquez les migrations 007 et 008 avant de redémarrer l’API. La migration 008 conserve les associations Google et les prépare à cohabiter avec GitHub.
+Sur une base existante qui possède déjà la migration 006, appliquez les migrations 007 à 009 avant de redémarrer l’API. La migration 008 conserve les associations Google et les prépare à cohabiter avec GitHub.
 
 ```powershell
 Get-Content .\infra\db\007_google_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
 Get-Content .\infra\db\008_github_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
+Get-Content .\infra\db\009_account_deletion.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
 ```
 
 Renseignez les variables suivantes dans `apps/api/.env`.
@@ -201,10 +205,11 @@ En production, utilisez un client OAuth distinct, l’origine HTTPS du site et l
 
 Dans GitHub, ouvrez **Settings → Developer settings → OAuth Apps → New OAuth App**. Pour un test local, donnez à l’application le nom **Vigil local**, indiquez `http://localhost:3000` comme **Homepage URL** et saisissez `http://localhost:4000/api/v1/auth/github/callback` dans **Authorization callback URL**. [Créer une application OAuth GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
 
-Si la migration 007 est déjà appliquée, arrêtez l’API et appliquez la migration 008.
+Si la migration 007 est déjà appliquée, arrêtez l’API et appliquez les migrations 008 et 009.
 
 ```powershell
 Get-Content .\infra\db\008_github_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
+Get-Content .\infra\db\009_account_deletion.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
 ```
 
 Ajoutez ces variables à `apps/api/.env`, puis redémarrez l’API.

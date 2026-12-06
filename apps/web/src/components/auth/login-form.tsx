@@ -1,8 +1,9 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { Suspense, type FormEvent, useState } from "react";
 import { ArrowRight, CircleAlert, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { selectWorkspace } from "@/lib/workspace-selection";
 import { useInvitationHash } from "@/lib/invitation-hash";
 import { InvalidCredentialsError, login, register } from "@/lib/auth-api";
@@ -26,6 +27,13 @@ export function LoginApiStatus() {
 }
 
 const inputStyle = "h-10 w-full rounded-md border border-[#2b3546] bg-[#0b0f19] px-3 font-mono text-base text-slate-100 placeholder:text-slate-500 focus-visible:border-blue-400 focus-visible:outline-2 focus-visible:outline-blue-400/40 aria-invalid:border-red-500 sm:text-sm";
+
+function AccountDeletedNotice() {
+  const searchParams = useSearchParams();
+  return searchParams.get("account") === "deleted"
+    ? <p role="status" className="rounded-md border border-success/40 bg-success/10 px-3 py-2.5 text-success">Votre compte a été supprimé.</p>
+    : null;
+}
 
 export function LoginForm({ signup = false }: { signup?: boolean }) {
   const invitation = useInvitationHash();
@@ -62,6 +70,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
   const invalid = error?.invalidCredentials || undefined;
   return (
     <form className="mt-6 space-y-4" onSubmit={submit}>
+      {!signup && <Suspense fallback={null}><AccountDeletedNotice /></Suspense>}
       {error && (
         <div role="alert" id="login-error" className="flex gap-2.5 rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2.5">
           <CircleAlert aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-red-400" />

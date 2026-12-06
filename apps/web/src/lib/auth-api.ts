@@ -9,6 +9,14 @@ export type CurrentUser = {
 type Registration = { user: CurrentUser; verificationDelivery: "sent" | "unavailable" | "rate_limited" };
 export type OAuthProvider = "google" | "github";
 export type OAuthStatus = { enabled: boolean; linked: boolean };
+export type AccountDeletionPreview = {
+  email: string;
+  expiresInMinutes: number;
+  inboxUrl?: string;
+  impact: { servers: number; incidents: number; experiments: number; rules: number; members: number; sharedWorkspaces: number };
+};
+
+const deletionPath = "/api/v1/auth/account/deletion";
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_URL}${path}`, { credentials: "include", cache: "no-store", ...init });
@@ -56,6 +64,26 @@ export function confirmEmail(token: string) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ token }),
   });
+}
+
+function requestWithDeletionToken(action: "preview" | "confirm", token: string, signal?: AbortSignal) {
+  return request(`${deletionPath}/${action}`, {
+    method: "POST", signal,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+}
+
+export function fetchAccountDeletionPreview(signal: AbortSignal, token?: string) {
+  return token ? requestWithDeletionToken("preview", token, signal) : request(deletionPath, { signal });
+}
+
+export function sendAccountDeletionLink() {
+  return request(deletionPath, { method: "POST" });
+}
+
+export function confirmAccountDeletion(token: string) {
+  return requestWithDeletionToken("confirm", token);
 }
 
 export async function fetchOAuthStatus(provider: OAuthProvider, signal: AbortSignal): Promise<OAuthStatus> {

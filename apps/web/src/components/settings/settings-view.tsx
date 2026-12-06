@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { OAuthActions } from "@/components/auth/oauth-actions";
+import { AccountDeletion } from "./account-deletion";
 import { WorkspaceMembers } from "./workspace-members";
 import { CircleHelp, RefreshCw } from "lucide-react";
 import { fetchAlertRules, fetchApiHealth, saveAlertRule, type AlertRule } from "@/lib/settings-api";
@@ -142,7 +143,11 @@ export function SettingsView() {
           </button>
         </div>
       </div>
-      <OAuthActions mode="link" />
+      <section aria-labelledby="account-title" className="mt-6 space-y-3 rounded-lg border border-border bg-surface p-4">
+        <h2 id="account-title" className="text-lg font-semibold">Mon compte</h2>
+        <OAuthActions mode="link" />
+        <AccountDeletion />
+      </section>
       <WorkspaceMembers />
       <section className="mt-8">
         <h2 className="text-lg font-semibold">Règles d’alerte fixes</h2>
