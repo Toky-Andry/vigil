@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
 import { AuthGate } from "@/components/auth/auth-gate";
 import type { CurrentUser } from "@/lib/auth-api";
 import { MobileNav } from "@/components/shell/mobile-nav";
@@ -11,11 +10,9 @@ import { useIncidents } from "@/hooks/use-incidents";
 
 // Une seule requête d'incidents ouverts, partagée par la barre latérale et la barre du haut.
 export function AppShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  if (["/", "/login", "/register", "/invite", "/verify-email"].includes(pathname)) return <>{children}</>;
   return (
     <AuthGate>
-      {(user) => user ? <AuthenticatedShell user={user}>{children}</AuthenticatedShell> : children}
+      {(user) => (user ? <AuthenticatedShell user={user}>{children}</AuthenticatedShell> : children)}
     </AuthGate>
   );
 }
