@@ -2,19 +2,16 @@ import Link from "next/link";
 import {
   Activity,
   ArrowRight,
-  Bell,
-  Clock3,
   Eye,
   Layers,
   ScanEye,
   Send,
   Server,
-  TriangleAlert,
 } from "lucide-react";
 import { landingCopy, type Locale } from "@/lib/landing-copy";
 import { DocumentLang } from "./document-lang";
 import { GlobeHero } from "./globe-hero";
-import { TelemetryPreview } from "./telemetry-preview";
+import { LandingExperience } from "./landing-experience";
 import styles from "./landing.module.css";
 
 const repo = "https://github.com/Toky-Andry/vigil";
@@ -31,7 +28,6 @@ function GitHubMark() {
 
 export function LandingPage({ locale }: { locale: Locale }) {
   const t = landingCopy[locale];
-  const problemIcons = [TriangleAlert, Bell, Clock3];
   const methodIcons = [Server, Activity, ScanEye];
   const stepIcons = [Server, Send, Activity, Layers];
 
@@ -49,10 +45,8 @@ export function LandingPage({ locale }: { locale: Locale }) {
           </Link>
 
           <nav className={styles.nav} aria-label={locale === "fr" ? "Navigation principale" : "Main navigation"}>
-            <a href="#probleme">{t.nav.problem}</a>
-            <a href="#demo">{t.nav.demo}</a>
+            <a href="#experience">{t.nav.experience}</a>
             <a href="#methodes">{t.nav.methods}</a>
-            <a href={locale === "fr" ? "/experience" : "/en/experience"}>{t.nav.experience}</a>
             <a href="#resultats">{t.nav.results}</a>
             <a href={docs}>{t.nav.docs}</a>
           </nav>
@@ -110,7 +104,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
                   {t.hero.primary}
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-                <a href="#demo" className={styles.secondary}>
+                <a href="#experience" className={styles.secondary}>
                   {t.hero.secondary}
                 </a>
                 <a href={repo} className={styles.github} aria-label={t.hero.github}>
@@ -130,46 +124,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
           </div>
         </section>
 
-        <section id="probleme" className={styles.section}>
-          <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>{t.problem.eyebrow}</p>
-              <h2>{t.problem.title}</h2>
-              <p>{t.problem.intro}</p>
-            </div>
-            <div className={styles.cards}>
-              {t.problem.items.map((item, index) => {
-                const Icon = problemIcons[index];
-                return (
-                  <article className={styles.card} key={item.title}>
-                    <span className={styles.iconBox} data-tone={["danger", "amber", "blue"][index]}>
-                      <Icon size={17} />
-                    </span>
-                    <h3>{item.title}</h3>
-                    <p>{item.body}</p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        <section id="demo" className={`${styles.section} ${styles.demoSection}`}>
-          <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>{t.demo.eyebrow}</p>
-              <h2>{t.demo.title}</h2>
-              <p>{t.demo.intro}</p>
-            </div>
-            <TelemetryPreview locale={locale} />
-            <p className={styles.proofLink}>
-              <a href={protocol}>
-                {t.demo.protocol}
-                <ArrowRight size={14} aria-hidden="true" />
-              </a>
-            </p>
-          </div>
-        </section>
+        <LandingExperience locale={locale} />
 
         <section id="methodes" className={styles.section}>
           <div className={styles.wrap}>

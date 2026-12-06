@@ -70,7 +70,7 @@ const fr: Copy = {
     subtitle:
       "Vigil supervise vos serveurs et détecte les dérives que les seuils fixes laissent passer.",
     primary: "Entrer dans la supervision",
-    secondary: "Voir la démo",
+    secondary: "Voir l’expérience",
     github: "GitHub",
     globeLabel: "8 régions · flux live",
     stats: [
@@ -216,7 +216,7 @@ const en: Copy = {
     subtitle:
       "Vigil monitors your servers and catches the drifts that static thresholds miss.",
     primary: "Enter the dashboard",
-    secondary: "See the demo",
+    secondary: "See the experience",
     github: "GitHub",
     globeLabel: "8 regions · live traffic",
     stats: [
