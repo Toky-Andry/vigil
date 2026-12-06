@@ -11,6 +11,8 @@ const schema = z.object({
   HOST: z.string().default("0.0.0.0"),
   CORS_ORIGINS: z.string().default("http://localhost:3000,http://127.0.0.1:3000"),
   VIGIL_INTERNAL_TOKEN: z.string().min(32).optional(),
+  VIGIL_VERIFICATION_TTL_S: z.coerce.number().int().positive().default(1800),
+  VIGIL_METRICS_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
   VIGIL_WEB_ORIGIN: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
   VIGIL_SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   VIGIL_MAIL_FROM: z.string().optional(),

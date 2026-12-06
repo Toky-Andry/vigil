@@ -160,7 +160,7 @@ L’accueil public propose une démo de télémétrie simulée. Cliquez sur **Tr
 
 Depuis l’accueil, cliquez sur **Créer un compte**. Saisissez votre adresse e-mail et un mot de passe de 12 à 256 caractères, puis cliquez sur **Créer mon compte**. Ouvrez le lien de confirmation dans le navigateur où vous venez de vous inscrire et cliquez sur **Confirmer mon adresse**. Vous pouvez ensuite ouvrir votre espace personnel, qui contient les règles CPU, RAM et disque par défaut. Pour un compte existant, connectez-vous puis cliquez sur **Renvoyer le lien** si la confirmation est demandée.
 
-En local, le bouton **Ouvrir Mailpit** mène à la boîte de test qui reçoit les messages quand le profil Docker `mail` est démarré. Utilisez `http://localhost:3000` pour l’inscription et l’ouverture du lien. Le lien expire 60 secondes après l’envoi. Si vous changez de navigateur ou de fenêtre privée, connectez-vous et demandez un nouveau lien depuis cette session. [Boîte de test Mailpit](http://localhost:8025)
+En local, le bouton **Ouvrir Mailpit** mène à la boîte de test qui reçoit les messages quand le profil Docker `mail` est démarré. Utilisez `http://localhost:3000` pour l’inscription et l’ouverture du lien. Le lien expire 30 minutes après l’envoi. Si vous changez de navigateur ou de fenêtre privée, connectez-vous et demandez un nouveau lien depuis cette session. [Boîte de test Mailpit](http://localhost:8025)
 
 En production, configurez dans `apps/api/.env` l’origine HTTPS du site (`VIGIL_WEB_ORIGIN`), le relais SMTP (`VIGIL_SMTP_URL`) et l’expéditeur autorisé (`VIGIL_MAIL_FROM`). Utilisez un domaine ou une adresse d’expédition validés par le fournisseur de messagerie.
 

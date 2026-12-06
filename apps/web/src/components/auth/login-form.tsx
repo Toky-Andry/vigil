@@ -105,6 +105,11 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
         </div>
       </div>
       {signup && <p className="text-xs text-slate-400">Mot de passe de 12 à 256 caractères.</p>}
+      {!signup && (
+        <p className="text-right text-xs">
+          <Link href="/forgot-password" className="text-blue-400 hover:underline">Mot de passe oublié ?</Link>
+        </p>
+      )}
       <button type="submit" disabled={pending}
         className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline-blue-400 disabled:cursor-wait disabled:opacity-65">
         {pending ? "En cours…" : signup ? "Créer mon compte" : "Se connecter"}<ArrowRight size={16} aria-hidden="true" />

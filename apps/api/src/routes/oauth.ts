@@ -6,6 +6,7 @@ import { cookieValue, createSession, findSession, sessionKey, tokenHash } from "
 import { config } from "../config.js";
 import { pool } from "../db.js";
 import { requestVerification, type SendVerification } from "../email-verification.js";
+import { checkRateLimit } from "../rate-limit.js";
 import type { OAuthIdentity, OAuthProvider, OAuthProviderName } from "../oauth-identity.js";
 
 const randomToken = () => randomBytes(32).toString("base64url");
@@ -54,6 +55,10 @@ export async function oauthRoutes(
   });
 
   app.post("/start", async (req, reply) => {
+    const startLimit = checkRateLimit(`oauth-start:${name}:${req.ip}`, 20, 15 * 60 * 1000);
+    if (!startLimit.allowed) {
+      return reply.header("retry-after", String(startLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     if (!provider) return reply.code(503).send({ error: name + "_unavailable" });
     const body = startBody.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "invalid_" + name + "_request" });
@@ -79,6 +84,10 @@ export async function oauthRoutes(
   });
 
   app.get("/callback", async (req, reply) => {
+    const callbackLimit = checkRateLimit(`oauth-callback:${name}:${req.ip}`, 20, 15 * 60 * 1000);
+    if (!callbackLimit.allowed) {
+      return reply.header("retry-after", String(callbackLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     reply.header("referrer-policy", "no-referrer");
     const to = (path: string) => reply.redirect(new URL(path, config.VIGIL_WEB_ORIGIN).href);
     const query = callbackQuery.safeParse(req.query);

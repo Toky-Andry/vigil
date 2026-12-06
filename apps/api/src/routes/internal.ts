@@ -43,11 +43,16 @@ export async function internalRoutes(app: FastifyInstance) {
     const { rows } = await pool.query(
       `SELECT server_id, ts, cpu_pct, ram_pct, disk_pct, load1,
               net_rx_bps, net_tx_bps
-       FROM metrics
-       WHERE ts > $1
-       ORDER BY ts DESC
-       LIMIT 20000`,
-      [since],
+       FROM (
+         SELECT server_id, ts, cpu_pct, ram_pct, disk_pct, load1,
+                net_rx_bps, net_tx_bps,
+                ROW_NUMBER() OVER (PARTITION BY server_id ORDER BY ts DESC) AS rn
+         FROM metrics
+         WHERE ts > $1
+       ) ranked
+       WHERE rn <= $2
+       ORDER BY ts DESC`,
+      [since, 100000],
     );
     return rows.reverse();
   });

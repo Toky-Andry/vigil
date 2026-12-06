@@ -9,11 +9,19 @@ import { configuredGoogle } from "../google-identity.js";
 import { configuredGithub } from "../github-identity.js";
 import type { OAuthProvider } from "../oauth-identity.js";
 import { accountDeletionRoutes, type SendDeletion } from "./account-deletion.js";
+import { checkRateLimit } from "../rate-limit.js";
+import {
+  confirmPasswordReset,
+  requestPasswordReset,
+  sendPasswordReset as defaultSendPasswordReset,
+  type SendPasswordReset,
+} from "../password-reset.js";
 
 export async function authRoutes(
-  app: FastifyInstance, options: { sendVerification?: SendVerification; sendDeletion?: SendDeletion; google?: OAuthProvider; github?: OAuthProvider } = {},
+  app: FastifyInstance, options: { sendVerification?: SendVerification; sendDeletion?: SendDeletion; sendPasswordReset?: SendPasswordReset; google?: OAuthProvider; github?: OAuthProvider } = {},
 ) {
   const send = options.sendVerification ?? sendVerification;
+  const sendReset = options.sendPasswordReset ?? defaultSendPasswordReset;
   app.addHook("onRequest", async (req, reply) => {
     reply.header("cache-control", "no-store");
     if (req.method === "POST" && req.headers.origin && !corsOrigins.includes(req.headers.origin)) {
@@ -22,6 +30,10 @@ export async function authRoutes(
   });
 
   app.post("/auth/register", async (req, reply) => {
+    const registerLimit = checkRateLimit(`register:${req.ip}`, 5, 60 * 60 * 1000);
+    if (!registerLimit.allowed) {
+      return reply.header("retry-after", String(registerLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     const parsed = adminCredentials.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_registration" });
     const { email, password } = parsed.data;
@@ -53,6 +65,11 @@ export async function authRoutes(
 
   app.post("/auth/login", async (req, reply) => {
     const body = loginCredentials.safeParse(req.body);
+    const loginEmail = body.success ? body.data.email.toLowerCase() : "unknown";
+    const loginLimit = checkRateLimit(`login:${loginEmail}:${req.ip}`, 5, 15 * 60 * 1000);
+    if (!loginLimit.allowed) {
+      return reply.header("retry-after", String(loginLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     if (!body.success) return reply.code(400).send({ error: "invalid_credentials" });
 
     const { rows } = await pool.query<{ id: string; email: string; password_hash: string | null; emailVerified: boolean }>(
@@ -80,6 +97,10 @@ export async function authRoutes(
   });
 
   app.post("/auth/verification/resend", async (req, reply) => {
+    const resendLimit = checkRateLimit(`verification-resend:${req.ip}`, 10, 15 * 60 * 1000);
+    if (!resendLimit.allowed) {
+      return reply.header("retry-after", String(resendLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     const key = sessionKey(req);
     const user = await findSession(key);
     if (!key || !user) return reply.code(401).send({ error: "authentication_required" });
@@ -103,6 +124,28 @@ export async function authRoutes(
 
   app.post("/auth/logout", async (req, reply) => {
     await destroySession(req, reply);
+    return reply.code(204).send();
+  });
+
+  app.post("/auth/password/request", async (req, reply) => {
+    const requestLimit = checkRateLimit(`password-request:${req.ip}`, 5, 60 * 60 * 1000);
+    if (!requestLimit.allowed) {
+      return reply.header("retry-after", String(requestLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
+    const body = z.object({ email: z.string().trim().email().max(254).toLowerCase() }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "invalid_request" });
+    await requestPasswordReset(body.data.email, sendReset);
+    return reply.code(204).send();
+  });
+
+  app.post("/auth/password/confirm", async (req, reply) => {
+    const body = z.object({
+      token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      password: z.string().min(12).max(256),
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "invalid_reset" });
+    const ok = await confirmPasswordReset(body.data.token, body.data.password);
+    if (!ok) return reply.code(400).send({ error: "reset_link_unavailable" });
     return reply.code(204).send();
   });
 

@@ -75,7 +75,7 @@ test("Une confirmation lie l’adresse à la session avant de donner accès à V
   assert.equal(blocked.json().error, "email_verification_required");
   const pendingUser = (await get("/auth/me", member)).json().user;
   assert.equal(pendingUser.emailVerified, false);
-  assert.deepEqual(pendingUser.verification, { expiresInSeconds: 60, inboxUrl: "http://localhost:8025" });
+  assert.deepEqual(pendingUser.verification, { expiresInSeconds: 1800, inboxUrl: "http://localhost:8025" });
   const socket = await app.injectWS("/ws", { headers: member });
   try { assert.equal((await once(socket, "close", { signal: AbortSignal.timeout(3000) }))[0], 1008); }
   finally { socket.terminate(); }
@@ -85,7 +85,7 @@ test("Une confirmation lie l’adresse à la session avant de donner accès à V
   const { rows: [link] } = await pool.query(
     "SELECT extract(epoch FROM expires_at - sent_at)::int AS lifetime FROM email_verifications",
   );
-  assert.equal(link.lifetime, 60);
+  assert.equal(link.lifetime, 1800);
 
   const legacyLogin = await sign(legacyEmail);
   assert.equal(legacyLogin.statusCode, 200, legacyLogin.body);
@@ -98,7 +98,7 @@ test("Une confirmation lie l’adresse à la session avant de donner accès à V
   assert.equal((await resend(member)).statusCode, 429);
 
   await pool.query(
-    "UPDATE email_verifications SET sent_at=now()-interval '61 seconds', expires_at=now()+interval '1 minute'",
+    "UPDATE email_verifications SET sent_at=now()-interval '31 minutes', expires_at=now()-interval '1 minute'",
   );
   assert.equal((await confirm(token, member)).statusCode, 400);
   mailAvailable = false;

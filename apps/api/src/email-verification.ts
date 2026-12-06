@@ -6,7 +6,7 @@ import { sendMail, testInbox } from "./mail.js";
 
 export type SendVerification = (email: string, token: string) => Promise<void>;
 
-const expiresInSeconds = 60;
+const expiresInSeconds = config.VIGIL_VERIFICATION_TTL_S;
 export const verificationInfo = { expiresInSeconds, ...testInbox };
 
 export const sendVerification: SendVerification = async (email, token) => {

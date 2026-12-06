@@ -37,7 +37,6 @@ export async function streamRoutes(app: FastifyInstance) {
     const unsubscribe = subscribe(async (event, eventWorkspace) => {
       if (workspace !== eventWorkspace) return;
       try {
-        if (!(await canAccessWorkspace(session.id, workspace))) return removed();
         if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(event));
       } catch {
         socket.close(1011, "stream unavailable");
