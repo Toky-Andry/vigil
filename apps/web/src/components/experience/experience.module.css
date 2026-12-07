@@ -849,6 +849,20 @@
 
 /* ---------------------------------------------------------------- 3D HUD */
 
+.sceneLabelLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.labelAnchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  visibility: hidden;
+}
 .sceneLabel {
   display: inline-flex;
   align-items: baseline;
