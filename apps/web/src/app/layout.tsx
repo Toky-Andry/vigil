@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
+// Les deux polices sont chargées via leur @font-face et utilisées selon les
+// pages : pas de preload global, sinon Next avertit sur les pages qui n'en
+// utilisent qu'une.
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], preload: false });
+const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], preload: false });
 
 export const metadata: Metadata = {
   title: "Vigil — Know before it breaks",
