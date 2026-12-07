@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BookOpen, Home } from "lucide-react";
-import { BrandMark } from "@/components/icons/brand-mark";
+import { VigilLogo, VigilMark } from "@/components/icons/vigil-logo";
 import { GitHubIcon } from "@/components/icons/brand-icons";
 import { LoginApiStatus, LoginForm } from "@/components/auth/login-form";
 import { OAuthActions } from "@/components/auth/oauth-actions";
@@ -13,8 +13,8 @@ export function AccountPage({ signup = false }: { signup?: boolean }) {
     <div className="flex min-h-dvh flex-col bg-[#0b0f19] bg-[radial-gradient(#253044_0.8px,transparent_0.8px)] bg-size-[24px_24px] text-sm text-slate-100">
       <header className="flex min-h-14 items-center justify-between gap-3 border-b border-[#222b3a] px-4 sm:px-6">
         <Link href="/" aria-label="Vigil, accueil" className="inline-flex items-center gap-2 font-semibold">
-          <BrandMark size={24} className="text-blue-400" />
-          <span>Vigil <span className="font-normal text-slate-400">Telemetry</span></span>
+          <VigilLogo size={22} className="text-blue-400" />
+          <span className="font-normal text-slate-400">Telemetry</span>
         </Link>
         <div className="flex items-center gap-3">
           <LoginApiStatus />
@@ -25,7 +25,7 @@ export function AccountPage({ signup = false }: { signup?: boolean }) {
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:py-12">
         <section aria-labelledby="login-title" className="w-full max-w-[26rem] rounded-lg border border-[#263244] bg-[#111827] p-5 sm:p-8">
           <div className="text-center">
-            <BrandMark size={40} className="mx-auto block text-blue-400" />
+            <VigilMark size={40} className="mx-auto block text-blue-400" />
             <h1 id="login-title" className="mt-4 text-xl font-semibold tracking-tight">{signup ? "Créer un compte" : "Connexion"}</h1>
             <p lang="en" className="mt-1 font-mono text-xs text-slate-400">“Know before it breaks.”</p>
           </div>

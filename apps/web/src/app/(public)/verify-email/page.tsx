@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { VigilLogo } from "@/components/icons/vigil-logo";
 import { confirmEmail, fetchCurrentUser, logout, resendVerification, type CurrentUser } from "@/lib/auth-api";
 import { isInvitationHash, useUrlHash } from "@/lib/invitation-hash";
 import { selectWorkspace } from "@/lib/workspace-selection";
@@ -85,7 +85,7 @@ export default function VerifyEmailPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg p-4 text-sm">
       <section aria-labelledby="verify-title" className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-surface p-6 wrap-anywhere">
-        <Link href="/" className="inline-flex items-center gap-2 font-semibold text-primary"><MailCheck size={18} aria-hidden />Vigil</Link>
+        <Link href="/" className="inline-flex w-fit items-center text-sm font-semibold text-primary"><VigilLogo size={20} /></Link>
         <h1 id="verify-title" className="text-xl font-semibold">Confirmer votre e-mail</h1>
         {account === "loading" && <p role="status" className="text-muted">Vérification de la session…</p>}
         {account === "unavailable" && <p role="alert">Impossible de joindre Vigil. Rechargez la page pour réessayer.</p>}

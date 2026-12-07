@@ -53,19 +53,8 @@
   letter-spacing: -0.02em;
 }
 .logo {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
   color: #7dd3fc;
   filter: drop-shadow(0 0 9px rgba(56, 189, 248, 0.22));
-}
-.brand small {
-  padding: 1px 4px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  color: #7dd3fc;
-  font: 8.5px/1.4 var(--font-jetbrains), monospace;
-  opacity: 0.8;
 }
 .nav {
   display: flex;
@@ -789,8 +778,6 @@
   font-size: 0.85rem;
 }
 .footerInner .logo {
-  width: 20px;
-  height: 20px;
   filter: none;
 }
 .footerInner nav {

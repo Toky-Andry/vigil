@@ -10,7 +10,7 @@ import {
   Send,
   Server,
 } from "lucide-react";
-import { BrandMark } from "@/components/icons/brand-mark";
+import { VigilLogo } from "@/components/icons/vigil-logo";
 import { GitHubIcon } from "@/components/icons/brand-icons";
 import { landingCopy, type Locale } from "@/lib/landing-copy";
 import { DocumentLang } from "./document-lang";
@@ -33,9 +33,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
       <header className={styles.header}>
         <div className={`${styles.wrap} ${styles.headerInner}`}>
           <Link href={locale === "fr" ? "/" : "/en"} className={styles.brand}>
-            <BrandMark size={26} className={styles.logo} />
-            <span>Vigil</span>
-            <small>v0.1</small>
+            <VigilLogo size={24} className={styles.logo} />
           </Link>
 
           <nav className={styles.nav} aria-label={locale === "fr" ? "Navigation principale" : "Main navigation"}>
@@ -255,8 +253,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
       <footer className={styles.footer}>
         <div className={`${styles.wrap} ${styles.footerInner}`}>
           <Link href={locale === "fr" ? "/" : "/en"} className={styles.brand}>
-            <BrandMark size={20} className={styles.logo} />
-            <span>Vigil</span>
+            <VigilLogo size={18} className={styles.logo} />
           </Link>
           <p>{t.footer.tagline}</p>
           <nav aria-label={locale === "fr" ? "Pied de page" : "Footer"}>

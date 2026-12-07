@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { VigilLogo } from "@/components/icons/vigil-logo";
 import { API_URL } from "@/lib/api";
 import { useInvitationHash } from "@/lib/invitation-hash";
 import { openWorkspace } from "@/lib/workspace-selection";
@@ -99,7 +100,7 @@ export default function InvitePage() {
   const hash = useInvitationHash();
   return <main className="grid min-h-dvh place-items-center bg-bg p-4 text-sm">
     <section className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-surface p-6 wrap-anywhere">
-      <Link href="/" className="text-sm font-semibold text-primary">Vigil</Link>
+      <Link href="/" className="inline-flex w-fit items-center text-sm font-semibold text-primary"><VigilLogo size={18} /></Link>
       <h1 className="text-xl font-semibold">Rejoindre un espace</h1>
       {hash ? <Invitation key={hash} hash={hash} />
         : <p>Lien d’invitation incomplet. Demandez un nouveau lien au propriétaire.</p>}
