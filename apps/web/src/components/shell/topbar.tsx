@@ -20,8 +20,9 @@ export function Topbar({ incidents, apiDown, email }: Props) {
         className="mr-auto text-sm font-semibold text-primary lg:hidden"
       />
       <WorkspaceSwitcher />
-      <div className="order-last flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto sm:flex-nowrap sm:gap-4">
+      <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 sm:order-none sm:w-auto sm:flex-nowrap">
         <LiveIndicator />
+        <span aria-hidden="true" className="hidden h-3 w-px bg-border sm:block" />
         <SystemStatus incidents={incidents} apiDown={apiDown} />
       </div>
       <AccountMenu email={email} />

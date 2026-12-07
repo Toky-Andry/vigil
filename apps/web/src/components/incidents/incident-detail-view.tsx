@@ -4,7 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowLeft, Check, Clock3, Server, TriangleAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  Gauge,
+  Hourglass,
+  Radar,
+  Server,
+  TriangleAlert,
+} from "lucide-react";
 import { SeverityBadge, StatusBadge } from "@/components/alerts/badges";
 import { ChartCard } from "@/components/charts/chart-card";
 import type { Series } from "@/components/charts/time-chart";
@@ -31,10 +41,21 @@ const SERIES: Record<"cpu" | "ram" | "disk", Series> = {
   disk: { key: "disk", label: "Disque", color: "#ffb3ad" },
 };
 
-function Info({ label, children }: { label: string; children: ReactNode }) {
+function Info({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: typeof Server;
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] uppercase tracking-wide text-muted">{label}</dt>
+      <dt className="flex items-center gap-1.5 text-[10px] tracking-[0.1em] text-muted uppercase">
+        <Icon size={12} className="shrink-0" aria-hidden="true" />
+        {label}
+      </dt>
       <dd className="mt-1 truncate text-sm font-medium">{children}</dd>
     </div>
   );
@@ -60,10 +81,7 @@ export function IncidentDetailView({ id }: { id: string }) {
   }, [id]);
 
   const incident = data?.incident;
-  const rows = useMemo(
-    () => (data ? toRows(data.points, data.bucket_s) : []),
-    [data],
-  );
+  const rows = useMemo(() => (data ? toRows(data.points, data.bucket_s) : []), [data]);
   const series = useMemo<Series[]>(() => {
     if (!incident) return [];
     const metric = incident.metric ? METRIC_INFO[incident.metric] : null;
@@ -89,9 +107,7 @@ export function IncidentDetailView({ id }: { id: string }) {
         <Link href="/incidents" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
           <ArrowLeft size={16} /> Retour aux incidents
         </Link>
-        <p className="mt-6 rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-danger">
-          {error}
-        </p>
+        <p className="mt-6 rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-danger">{error}</p>
       </section>
     );
   }
@@ -113,16 +129,26 @@ export function IncidentDetailView({ id }: { id: string }) {
         <Link href="/incidents" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
           <ArrowLeft size={16} /> Tous les incidents
         </Link>
-        <span className="text-xs text-muted">{visibleOpenCount} incident(s) ouvert(s)</span>
+        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
+          <CircleAlert size={12} aria-hidden="true" />
+          {visibleOpenCount} incident(s) ouvert(s)
+        </span>
       </div>
 
       <header className="mt-5 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-xs text-muted">Incidents / {incident.id.slice(0, 8).toUpperCase()}</p>
-          <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{title}</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted">
-            {incident.message ?? "Détection enregistrée par Vigil."}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+            <TriangleAlert size={18} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] tracking-[0.12em] text-muted uppercase">
+              Incidents / {incident.id.slice(0, 8).toUpperCase()}
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{title}</h1>
+            <p className="mt-2 max-w-3xl text-sm text-muted">
+              {incident.message ?? "Détection enregistrée par Vigil."}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <SeverityBadge severity={incident.severity} />
@@ -131,17 +157,17 @@ export function IncidentDetailView({ id }: { id: string }) {
       </header>
 
       <dl className="mt-6 grid grid-cols-2 gap-5 rounded-lg border border-border bg-surface p-4 sm:grid-cols-3 lg:grid-cols-5">
-        <Info label="Serveur">
+        <Info icon={Server} label="Serveur">
           <Link href={`/servers/${incident.server_id}`} className="inline-flex items-center gap-1.5 text-primary hover:underline">
-            <Server size={14} /> {incident.server_name}
+            <Server size={14} aria-hidden="true" /> {incident.server_name}
           </Link>
         </Info>
-        <Info label="Adresse / OS">
+        <Info icon={Radar} label="Adresse / OS">
           {[incident.server_ip, incident.server_os].filter(Boolean).join(" · ") || "Non renseigné"}
         </Info>
-        <Info label="Détecté le">{formatDateTime(new Date(incident.detected_at).getTime())}</Info>
-        <Info label="Méthode">{METHOD_LABELS[incident.method]}</Info>
-        <Info label="Durée">{formatDuration(incident.detected_at, incident.resolved_at)}</Info>
+        <Info icon={Clock3} label="Détecté le">{formatDateTime(new Date(incident.detected_at).getTime())}</Info>
+        <Info icon={Gauge} label="Méthode">{METHOD_LABELS[incident.method]}</Info>
+        <Info icon={Hourglass} label="Durée">{formatDuration(incident.detected_at, incident.resolved_at)}</Info>
       </dl>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.8fr)]">
@@ -152,7 +178,10 @@ export function IncidentDetailView({ id }: { id: string }) {
                 <h2 className="font-semibold">Mesures autour de la détection</h2>
                 <p className="mt-1 text-xs text-muted">Fenêtre de 15 minutes avant et jusqu’à 30 minutes après.</p>
               </div>
-              <span className="font-mono text-xs text-muted">{data.points.length} points</span>
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted">
+                <Gauge size={13} aria-hidden="true" />
+                {data.points.length} points
+              </span>
             </div>
             {rows.length > 0 ? (
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -162,13 +191,7 @@ export function IncidentDetailView({ id }: { id: string }) {
                     title={item.label}
                     current={`${lastValue(rows, item.key)?.toFixed(1) ?? "—"} %`}
                   >
-                    <TimeChart
-                      rows={rows}
-                      range="1h"
-                      unit="%"
-                      domain={[0, 100]}
-                      series={[item]}
-                    />
+                    <TimeChart rows={rows} range="1h" unit="%" domain={[0, 100]} series={[item]} />
                   </ChartCard>
                 ))}
               </div>
@@ -178,30 +201,35 @@ export function IncidentDetailView({ id }: { id: string }) {
               </p>
             )}
           </section>
-
         </div>
 
         <aside className="space-y-5">
           <section className="rounded-lg border border-border bg-surface p-4">
             <h2 className="flex items-center gap-2 font-semibold">
-              <Clock3 size={17} className="text-primary" /> Chronologie
+              <Clock3 size={17} className="text-primary" aria-hidden="true" /> Chronologie
             </h2>
             <ol className="mt-4 space-y-4 border-l border-border pl-4">
               <li className="relative">
-                <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-warning" />
+                <span className="absolute top-0 -left-[29px] grid size-4 place-items-center rounded-full border border-warning/40 bg-bg text-warning">
+                  <CircleAlert size={10} aria-hidden="true" />
+                </span>
                 <p className="text-sm font-medium">Incident détecté</p>
                 <p className="mt-1 text-xs text-muted">{formatDateTime(new Date(incident.detected_at).getTime())}</p>
               </li>
               {incident.resolved_at ? (
                 <li className="relative">
-                  <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-success" />
-                  <p className="flex items-center gap-1.5 text-sm font-medium"><Check size={14} /> Incident résolu</p>
+                  <span className="absolute top-0 -left-[29px] grid size-4 place-items-center rounded-full border border-success/40 bg-bg text-success">
+                    <CheckCircle2 size={10} aria-hidden="true" />
+                  </span>
+                  <p className="text-sm font-medium">Incident résolu</p>
                   <p className="mt-1 text-xs text-muted">{formatDateTime(new Date(incident.resolved_at).getTime())}</p>
                 </li>
               ) : (
                 <li className="relative">
-                  <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-danger" />
-                  <p className="flex items-center gap-1.5 text-sm font-medium"><TriangleAlert size={14} /> Surveillance en cours</p>
+                  <span className="absolute top-0 -left-[29px] grid size-4 place-items-center rounded-full border border-danger/40 bg-bg text-danger">
+                    <TriangleAlert size={10} aria-hidden="true" />
+                  </span>
+                  <p className="text-sm font-medium">Surveillance en cours</p>
                   <p className="mt-1 text-xs text-muted">L’incident est toujours ouvert.</p>
                 </li>
               )}
@@ -209,9 +237,11 @@ export function IncidentDetailView({ id }: { id: string }) {
           </section>
 
           <section className="rounded-lg border border-border bg-surface p-4">
-            <h2 className="font-semibold">Dernières mesures proches</h2>
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Gauge size={17} className="text-primary" aria-hidden="true" /> Dernières mesures proches
+            </h2>
             <p className="mt-1 text-xs text-muted">Échantillon le plus proche de la détection</p>
-            <p className="mt-4 text-sm leading-6">{currentValues}</p>
+            <p className="mt-4 font-mono text-sm leading-6">{currentValues}</p>
             {nearestPoint && (
               <p className="mt-2 text-xs text-muted">{formatDateTime(new Date(nearestPoint.ts).getTime())}</p>
             )}

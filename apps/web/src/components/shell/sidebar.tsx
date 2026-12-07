@@ -5,7 +5,6 @@ import { VigilMark } from "@/components/icons/vigil-logo";
 import { SidebarItem } from "@/components/shell/sidebar-item";
 import { NAV_ITEMS, isActive } from "@/lib/nav-items";
 
-const VERSION = "0.1.0";
 const ASIDE = [
   "sticky top-0 hidden h-screen w-64 shrink-0 flex-col",
   "border-r border-border bg-surface/40 lg:flex",
@@ -35,7 +34,6 @@ export function Sidebar({ openCount }: { openCount: number }) {
           />
         ))}
       </nav>
-      <p className="border-t border-border px-5 py-3 font-mono text-xs text-muted">v{VERSION}</p>
     </aside>
   );
 }
