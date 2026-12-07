@@ -17,6 +17,12 @@ Limites à connaître : Render met un service gratuit en veille après 15 minute
 3. Copiez la chaîne `DATABASE_URL` (avec `sslmode=require`).
 4. Appliquez les migrations SQL de `infra/db` dans l'ordre avec `psql` ou l'éditeur SQL Neon.
 
+## Remarque importante sur Neon
+
+Neon Free donne 100 CU-heures de calcul par mois. Vigil écrit des métriques toutes les 10 secondes, donc la base reste active presque tout le temps. Le quota peut donc être dépassé avant la fin du mois.
+
+Pour une surveillance continue, **Supabase Free** est souvent plus adapté : 500 Mo de base, pas de quota de calcul en CU-heures, et mise en veille seulement après 7 jours sans activité. Utilisez la même chaîne PostgreSQL dans `DATABASE_URL`.
+
 ## 2. API sur Render
 
 1. Créez un compte Render sans carte.
