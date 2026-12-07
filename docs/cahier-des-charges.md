@@ -1,12 +1,12 @@
 # Cahier des charges — Vigil
 
-**Projet de Master 1 · Supervision de serveurs et détection d’anomalies**
+**Supervision de serveurs et détection d’anomalies**
 
 ## 1. Contexte et objectifs
 
 Une hausse progressive de la consommation de mémoire ou de l’utilisation du disque peut passer inaperçue tant qu’aucun seuil fixe n’est franchi. À l’inverse, un pic ponctuel peut déclencher une alerte alors qu’il correspond à une activité habituelle du serveur.
 
-Vigil collecte les métriques des machines supervisées, les affiche dans une interface web et enregistre les incidents détectés. Le projet de M1 vise à comparer trois méthodes sur un même protocole expérimental : les seuils fixes, la moyenne mobile exponentielle (EWMA) et Isolation Forest. Un mécanisme distinct, Heartbeat, signale les interruptions d’envoi de l’agent.
+Vigil collecte les métriques des machines supervisées, les affiche dans une interface web et enregistre les incidents détectés. Vigil compare trois méthodes sur un même protocole expérimental : les seuils fixes, la moyenne mobile exponentielle (EWMA) et Isolation Forest. Un mécanisme distinct, Heartbeat, signale les interruptions d’envoi de l’agent.
 
 ## 2. Utilisateurs
 
@@ -50,7 +50,7 @@ Les mots de passe, clés d’agents et jetons restent confidentiels. Les fichier
 | Consultation sur mobile | Sur un écran de 320 px, les pages restent utilisables sans défilement horizontal global. Les tableaux larges peuvent défiler dans leur propre cadre. |
 | Mise en ligne, si retenue | Depuis un autre réseau, un utilisateur peut ouvrir le site en HTTPS, se connecter et consulter les métriques envoyées par un agent. |
 
-## 6. Protocole du rapport de M1
+## 6. Protocole d’évaluation
 
 Comparer les seuils fixes, EWMA et Isolation Forest sur les mêmes essais CPU, RAM et disque. Évaluer Heartbeat sur les arrêts d’agent. Avant les essais sur une machine de test, collecter au moins 100 mesures normales avec les paramètres Python par défaut. Répéter chaque scénario au moins trois fois et laisser les incidents précédents se résoudre entre les essais. Consigner le matériel, les réglages, les heures d’injection et la charge réellement atteinte.
 
@@ -59,6 +59,6 @@ Une première campagne de **12 essais synthétiques** est déjà documentée. Le
 ## 7. Livrables et étapes restantes
 
 - **Application et documentation** — code source de Vigil, scripts de base de données et guide de démarrage. [Dépôt et guide](../README.md)
-- **Rapport de M1** — architecture, description des méthodes, protocole, captures du tableau de bord, résultats et discussion des limites.
+- **Rapport d’évaluation** — architecture, description des méthodes, protocole, captures du tableau de bord, résultats et discussion des limites.
 - **Validation en conditions réelles** — recueillir les métriques d’une machine de test et réaliser les quatre scénarios. Le déploiement public envisagé peut regrouper les services et un premier agent sur une VM Linux. Le Lenovo reste une option pour démontrer la supervision d’une deuxième machine.
 - **Évolutions possibles** — notifications Telegram et génération de résumés d’incidents. L’interface actuelle présente les alertes et le détail des incidents.

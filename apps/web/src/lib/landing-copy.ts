@@ -189,7 +189,7 @@ const fr: Copy = {
     docs: "Documentation",
     protocol: "Protocole",
     github: "GitHub",
-    credit: "Projet M1 · Toky-Andry",
+    credit: "Vigil · Toky-Andry",
   },
 };
 
@@ -335,7 +335,7 @@ const en: Copy = {
     docs: "Documentation",
     protocol: "Protocol",
     github: "GitHub",
-    credit: "M1 project · Toky-Andry",
+    credit: "Vigil · Toky-Andry",
   },
 };
 

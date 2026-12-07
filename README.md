@@ -2,7 +2,7 @@
 
 Vigil surveille des serveurs, collecte leurs métriques et signale les incidents avec des seuils fixes, EWMA et Isolation Forest.
 
-Le cahier des charges décrit le périmètre de Vigil, les critères de validation et le protocole du rapport de M1. [Cahier des charges](docs/cahier-des-charges.md)
+Le cahier des charges décrit le périmètre de Vigil, les critères de validation et le protocole d’évaluation. [Cahier des charges](docs/cahier-des-charges.md)
 
 Si Vigil tourne déjà, suivez le [parcours du premier serveur](#créer-un-compte-et-ajouter-son-premier-serveur) ou les étapes pour [inviter un collègue](#partager-un-espace).
 
