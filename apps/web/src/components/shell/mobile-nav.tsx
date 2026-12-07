@@ -14,8 +14,9 @@ export function MobileNav() {
         <Link
           key={i.href}
           href={i.href}
-          className={isActive(i.href, pathname) ? "text-primary" : "text-muted"}
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap ${isActive(i.href, pathname) ? "text-primary" : "text-muted"}`}
         >
+          <i.icon size={15} aria-hidden="true" />
           {i.label}
         </Link>
       ))}

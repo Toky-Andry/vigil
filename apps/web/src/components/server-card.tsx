@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Cpu, HardDrive, MemoryStick, Server } from "lucide-react";
 import { Meter } from "@/components/meter";
 import { OnlineBadge } from "@/components/servers/online-badge";
 import type { ServerSummary } from "@/lib/api";
@@ -19,15 +20,18 @@ export function ServerCard({ server }: { server: ServerSummary }) {
     >
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0 wrap-anywhere">
-          <h2 className="font-semibold">{server.name}</h2>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Server size={15} className="shrink-0 text-primary" aria-hidden="true" />
+            {server.name}
+          </h2>
           <p className="font-mono text-xs text-muted">{subtitle}</p>
         </div>
         <OnlineBadge status={server.status} />
       </header>
       <div className="mt-4 space-y-3">
-        <Meter label="CPU" value={m?.cpu_pct ?? null} />
-        <Meter label="RAM" value={m?.ram_pct ?? null} />
-        <Meter label="DISK" value={m?.disk_pct ?? null} />
+        <Meter label="CPU" value={m?.cpu_pct ?? null} icon={Cpu} />
+        <Meter label="RAM" value={m?.ram_pct ?? null} icon={MemoryStick} />
+        <Meter label="DISK" value={m?.disk_pct ?? null} icon={HardDrive} />
       </div>
     </Link>
   );

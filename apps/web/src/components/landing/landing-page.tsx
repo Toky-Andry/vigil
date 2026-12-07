@@ -2,12 +2,16 @@ import Link from "next/link";
 import {
   Activity,
   ArrowRight,
-  Eye,
+  BookOpen,
   Layers,
+  LogIn,
+  Play,
   ScanEye,
   Send,
   Server,
 } from "lucide-react";
+import { BrandMark } from "@/components/icons/brand-mark";
+import { GitHubIcon } from "@/components/icons/brand-icons";
 import { landingCopy, type Locale } from "@/lib/landing-copy";
 import { DocumentLang } from "./document-lang";
 import { GlobeHero } from "./globe-hero";
@@ -17,14 +21,6 @@ import styles from "./landing.module.css";
 const repo = "https://github.com/Toky-Andry/vigil";
 const docs = repo + "#readme";
 const protocol = repo + "/blob/main/services/anomaly/README.md";
-
-function GitHubMark() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.57.1.78-.25.78-.55v-2.14c-3.18.69-3.85-1.35-3.85-1.35-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.03 1.75 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.54-.29-5.21-1.27-5.21-5.66 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.45.11-3.03 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.74.11 3.03.74.8 1.18 1.82 1.18 3.07 0 4.4-2.68 5.37-5.24 5.65.41.36.78 1.07.78 2.16v3.11c0 .3.21.66.79.55A11.5 11.5 0 0 0 12 .7Z" />
-    </svg>
-  );
-}
 
 export function LandingPage({ locale }: { locale: Locale }) {
   const t = landingCopy[locale];
@@ -37,9 +33,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
       <header className={styles.header}>
         <div className={`${styles.wrap} ${styles.headerInner}`}>
           <Link href={locale === "fr" ? "/" : "/en"} className={styles.brand}>
-            <span className={styles.logo}>
-              <Eye size={16} />
-            </span>
+            <BrandMark size={26} className={styles.logo} />
             <span>Vigil</span>
             <small>v0.1</small>
           </Link>
@@ -48,7 +42,10 @@ export function LandingPage({ locale }: { locale: Locale }) {
             <a href="#experience">{t.nav.experience}</a>
             <a href="#methodes">{t.nav.methods}</a>
             <a href="#resultats">{t.nav.results}</a>
-            <a href={docs}>{t.nav.docs}</a>
+            <a href={docs} className="inline-flex items-center gap-1.5">
+              <BookOpen size={13} aria-hidden="true" />
+              {t.nav.docs}
+            </a>
           </nav>
 
           <div className={styles.headerActions}>
@@ -70,7 +67,8 @@ export function LandingPage({ locale }: { locale: Locale }) {
                 EN
               </a>
             </div>
-            <Link href="/login" className={styles.login}>
+            <Link href="/login" className={`${styles.login} inline-flex items-center gap-1.5`}>
+              <LogIn size={13} aria-hidden="true" />
               {t.header.login}
             </Link>
             <Link href="/dashboard" className={styles.dashboard}>
@@ -91,10 +89,6 @@ export function LandingPage({ locale }: { locale: Locale }) {
 
           <div className={`${styles.wrap} ${styles.heroInner}`}>
             <div className={styles.heroCopy}>
-              <p className={styles.badge}>
-                <span className={styles.badgeDot} />
-                {t.hero.badge}
-              </p>
               <h1 className={styles.heroTitle}>
                 {t.hero.title} <em>{t.hero.accent}</em>
               </h1>
@@ -106,10 +100,11 @@ export function LandingPage({ locale }: { locale: Locale }) {
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
                 <a href="#experience" className={styles.secondary}>
+                  <Play size={13} aria-hidden="true" />
                   {t.hero.secondary}
                 </a>
                 <a href={repo} className={styles.github} aria-label={t.hero.github}>
-                  <GitHubMark />
+                  <GitHubIcon size={15} />
                 </a>
               </div>
 
@@ -260,9 +255,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
       <footer className={styles.footer}>
         <div className={`${styles.wrap} ${styles.footerInner}`}>
           <Link href={locale === "fr" ? "/" : "/en"} className={styles.brand}>
-            <span className={styles.logo}>
-              <Eye size={15} />
-            </span>
+            <BrandMark size={20} className={styles.logo} />
             <span>Vigil</span>
           </Link>
           <p>{t.footer.tagline}</p>

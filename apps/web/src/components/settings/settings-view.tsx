@@ -5,7 +5,7 @@ import Link from "next/link";
 import { OAuthActions } from "@/components/auth/oauth-actions";
 import { AccountDeletion } from "./account-deletion";
 import { WorkspaceMembers } from "./workspace-members";
-import { CircleHelp, RefreshCw } from "lucide-react";
+import { BellRing, CircleHelp, RefreshCw, Settings2, UserRound } from "lucide-react";
 import { fetchAlertRules, fetchApiHealth, saveAlertRule, type AlertRule } from "@/lib/settings-api";
 
 const METRICS: Record<string, string> = { cpu_pct: "CPU", ram_pct: "RAM", disk_pct: "Disque" };
@@ -131,7 +131,12 @@ export function SettingsView() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold sm:text-3xl">Settings</h1>
+        <h1 className="flex items-center gap-2.5 text-2xl font-semibold sm:text-3xl">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+            <Settings2 size={18} aria-hidden="true" />
+          </span>
+          Settings
+        </h1>
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-2 text-sm text-muted">
             <span className={`h-2 w-2 rounded-full ${apiOnline === null ? "bg-muted" : apiOnline ? "bg-success" : "bg-danger"}`} />
@@ -144,13 +149,19 @@ export function SettingsView() {
         </div>
       </div>
       <section aria-labelledby="account-title" className="mt-6 space-y-3 rounded-lg border border-border bg-surface p-4">
-        <h2 id="account-title" className="text-lg font-semibold">Mon compte</h2>
+        <h2 id="account-title" className="flex items-center gap-2 text-lg font-semibold">
+          <UserRound size={17} className="text-primary" aria-hidden="true" />
+          Mon compte
+        </h2>
         <OAuthActions mode="link" />
         <AccountDeletion />
       </section>
       <WorkspaceMembers />
       <section className="mt-8">
-        <h2 className="text-lg font-semibold">Règles d’alerte fixes</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <BellRing size={17} className="text-primary" aria-hidden="true" />
+          Règles d’alerte fixes
+        </h2>
         <p className="mt-1 text-sm text-muted">Les règles enregistrées s’appliquent au prochain cycle de détection, toutes les 10 secondes.</p>
         {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
         {!rules && !error && <p className="mt-4 text-sm text-muted">Chargement des règles…</p>}

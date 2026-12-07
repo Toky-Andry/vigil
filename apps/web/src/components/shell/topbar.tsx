@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/icons/brand-mark";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { LiveIndicator } from "@/components/shell/live-indicator";
 import { SystemStatus } from "@/components/shell/system-status";
@@ -14,7 +15,10 @@ const HEADER = [
 export function Topbar({ incidents, apiDown, email }: Props) {
   return (
     <header className={HEADER}>
-      <span className="mr-auto font-semibold lg:hidden">Vigil</span>
+      <span className="mr-auto inline-flex items-center gap-2 font-semibold lg:hidden">
+        <BrandMark size={20} className="text-primary" />
+        Vigil
+      </span>
       <WorkspaceSwitcher />
       <div className="order-last flex w-full flex-wrap items-center gap-2 sm:order-none sm:w-auto sm:flex-nowrap sm:gap-4">
         <LiveIndicator />

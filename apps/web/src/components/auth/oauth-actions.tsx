@@ -2,14 +2,15 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fetchOAuthStatus, startOAuth, type OAuthProvider, type OAuthStatus } from "@/lib/auth-api";
+import { GitHubIcon, GoogleIcon } from "@/components/icons/brand-icons";
 import { useInvitationHash } from "@/lib/invitation-hash";
 import { selectWorkspace } from "@/lib/workspace-selection";
 
 const providers = [
-  { key: "google", label: "Google", theme: "border-slate-300 bg-white text-slate-900 hover:bg-slate-100" },
-  { key: "github", label: "GitHub", theme: "border-slate-600 bg-slate-900 text-white hover:bg-slate-800" },
+  { key: "google", label: "Google", icon: GoogleIcon, theme: "border-slate-300 bg-white text-slate-900 hover:bg-slate-100" },
+  { key: "github", label: "GitHub", icon: GitHubIcon, theme: "border-slate-600 bg-slate-900 text-white hover:bg-slate-800" },
 ] as const;
-const button = "inline-flex min-h-11 items-center justify-center rounded-md border px-4 py-2 text-sm font-semibold disabled:opacity-60";
+const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-semibold disabled:opacity-60";
 
 function callbackMessage(result: string | null, label: string) {
   switch (result) {
@@ -60,7 +61,7 @@ export function OAuthActions({ mode }: { mode: "signin" | "link" }) {
   }
 
   const query = new URLSearchParams(search);
-  const actions = providers.flatMap(({ key, label, theme }) => {
+  const actions = providers.flatMap(({ key, label, icon: Icon, theme }) => {
     const status = statuses[key];
     const message = failure?.provider === key ? failure.text : callbackMessage(query.get(key), label);
     if (!status?.enabled && !message) return [];
@@ -68,10 +69,11 @@ export function OAuthActions({ mode }: { mode: "signin" | "link" }) {
       <div key={key} className="space-y-2">
         {message && <p role="alert" className="text-sm text-red-400">{message}</p>}
         {linking && status?.linked ? (
-          <p className="text-sm text-success">Compte {label} associé.</p>
+          <p className="inline-flex items-center gap-2 text-sm text-success"><Icon size={16} /> Compte {label} associé.</p>
         ) : status?.enabled && (
           <button type="button" className={`${button} ${linking ? "border-border hover:border-primary" : "w-full " + theme}`}
             disabled={Boolean(pending)} onClick={() => void begin(key, label)}>
+            <Icon size={16} />
             {pending === key ? "Redirection…" : linking ? `Associer mon compte ${label}` : `Continuer avec ${label}`}
           </button>
         )}

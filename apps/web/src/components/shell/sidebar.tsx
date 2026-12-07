@@ -1,7 +1,7 @@
 "use client";
 
-import { Eye } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/icons/brand-mark";
 import { SidebarItem } from "@/components/shell/sidebar-item";
 import { NAV_ITEMS, isActive } from "@/lib/nav-items";
 
@@ -16,9 +16,7 @@ export function Sidebar({ openCount }: { openCount: number }) {
   return (
     <aside className={ASIDE}>
       <div className="flex items-center gap-3 px-5 py-5">
-        <span className="rounded-md bg-primary/10 p-1.5 text-primary">
-          <Eye size={18} />
-        </span>
+        <BrandMark size={28} className="shrink-0 text-primary" />
         <div>
           <p className="font-semibold leading-tight">Vigil</p>
           <p className="font-mono text-[11px] text-muted">Monitoring</p>

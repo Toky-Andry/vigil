@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { Copy, Users } from "lucide-react";
 import { fetchDashboard } from "@/lib/api";
 import { FALLBACK_POLL_MS, usePolling } from "@/hooks/use-polling";
 
@@ -74,7 +75,10 @@ export function WorkspaceMembers() {
   }
 
   return <section className="mt-6 space-y-3 rounded-lg border border-border bg-surface p-4 text-sm">
-    <h2 className="font-semibold">Membres</h2>
+    <h2 className="flex items-center gap-2 font-semibold">
+      <Users size={17} className="text-primary" aria-hidden="true" />
+      Membres
+    </h2>
     {error && <p role="alert" className="text-danger">{error}</p>}
     {data === "member" ? <p className="text-muted">Le propriétaire de cet espace gère les invitations.</p> : data ? <>
       <p className="text-muted">Les membres peuvent superviser les serveurs et modifier les règles de cet espace.</p>
@@ -88,7 +92,10 @@ export function WorkspaceMembers() {
       {replacesLink && <p className="text-xs text-muted">Le lien précédent cessera de fonctionner dès son remplacement.</p>}
       {link && <div className="flex flex-wrap gap-2">
         <input ref={input} aria-label="Lien d’invitation" readOnly value={link} onFocus={e => e.target.select()} className="min-w-0 flex-1 rounded border border-border bg-bg px-2 text-xs" />
-        <button onClick={copy} className={button}>Copier le lien</button>
+        <button onClick={copy} className={`${button} inline-flex items-center gap-1.5`}>
+          <Copy size={13} aria-hidden="true" />
+          Copier le lien
+        </button>
       </div>}
       {message && <p role="status">{message}</p>}
       {(["members", "invitations"] as const).map(kind => data[kind].length > 0 && <div key={kind}>

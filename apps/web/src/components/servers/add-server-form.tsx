@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Copy, KeyRound } from "lucide-react";
 import { createServer, type CreatedServer } from "@/lib/api";
 
 const INPUT = "mt-1.5 w-full rounded-md border border-border bg-bg px-3 py-2 text-sm text-text focus:border-primary";
@@ -69,7 +70,10 @@ export function AddServerForm({ onClose, onCreated }: { onClose: () => void; onC
   if (created) {
     return (
       <section className="mt-5 rounded-lg border border-primary/50 bg-surface p-5">
-        <h2 className="font-semibold">Clé API de {created.name}</h2>
+        <h2 className="flex items-center gap-2 font-semibold">
+          <KeyRound size={17} className="text-primary" aria-hidden="true" />
+          Clé API de {created.name}
+        </h2>
         <p className="mt-2 text-sm text-muted">
           Copiez cette clé maintenant dans <code>VIGIL_API_KEY</code> du fichier <code>apps/agent/.env</code> de la machine à surveiller.
           Elle s’affiche une seule fois.
@@ -77,7 +81,10 @@ export function AddServerForm({ onClose, onCreated }: { onClose: () => void; onC
         <input ref={keyInput} aria-label="Clé API de l’agent" value={created.api_key} readOnly autoComplete="off"
           spellCheck={false} onFocus={(event) => event.target.select()} className={`${INPUT} font-mono`} />
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className={BUTTON} onClick={copyKey}>Copier la clé</button>
+          <button type="button" className={`${BUTTON} inline-flex items-center gap-2`} onClick={copyKey}>
+            <Copy size={15} aria-hidden="true" />
+            Copier la clé
+          </button>
           <button type="button" className={BUTTON} onClick={onClose}>Terminé</button>
           <span role="status" className="text-sm text-muted">{copyStatus}</span>
         </div>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { ArrowLeft, Cpu, HardDrive, MemoryStick, Network } from "lucide-react";
 import { ChartCard } from "@/components/charts/chart-card";
 import { OnlineBadge } from "@/components/servers/online-badge";
 import { RangePicker } from "@/components/range-picker";
@@ -17,9 +18,9 @@ const TimeChart = dynamic(
 );
 
 const PERCENT_CHARTS = [
-  { title: "CPU", key: "cpu", color: "#4d8eff" },
-  { title: "Mémoire (RAM)", key: "ram", color: "#4ae176" },
-  { title: "Disque", key: "disk", color: "#ffb3ad" },
+  { title: "CPU", key: "cpu", color: "#4d8eff", icon: Cpu },
+  { title: "Mémoire (RAM)", key: "ram", color: "#4ae176", icon: MemoryStick },
+  { title: "Disque", key: "disk", color: "#ffb3ad", icon: HardDrive },
 ] as const;
 
 const NETWORK_SERIES = [
@@ -38,8 +39,8 @@ export function ServerDetail({ id }: { id: string }) {
 
   return (
     <>
-      <Link href="/servers" className="text-sm text-primary hover:underline">
-        ← Serveurs
+      <Link href="/servers" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+        <ArrowLeft size={16} aria-hidden="true" /> Serveurs
       </Link>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -67,7 +68,7 @@ export function ServerDetail({ id }: { id: string }) {
       {rows.length > 0 && (
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
           {PERCENT_CHARTS.map((c) => (
-            <ChartCard key={c.key} title={c.title} current={formatPct(lastValue(rows, c.key))}>
+            <ChartCard key={c.key} title={c.title} current={formatPct(lastValue(rows, c.key))} icon={c.icon}>
               <TimeChart
                 rows={rows}
                 range={range}
@@ -77,7 +78,7 @@ export function ServerDetail({ id }: { id: string }) {
               />
             </ChartCard>
           ))}
-          <ChartCard title="Réseau" current={`↓ ${net("rx")} · ↑ ${net("tx")} ${unit}`}>
+          <ChartCard title="Réseau" current={`↓ ${net("rx")} · ↑ ${net("tx")} ${unit}`} icon={Network}>
             <TimeChart
               rows={rows}
               range={range}
