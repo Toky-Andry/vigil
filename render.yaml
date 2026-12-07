@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: vigil-api
+    env: docker
+    dockerfilePath: apps/api/Dockerfile
+    dockerContext: apps/api
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: VIGIL_WEB_ORIGIN
+        sync: false
+      - key: VIGIL_INTERNAL_TOKEN
+        sync: false
+      - key: VIGIL_METRICS_RETENTION_DAYS
+        value: "30"

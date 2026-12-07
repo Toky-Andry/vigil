@@ -5,3 +5,8 @@ __pycache__/
 .venv/
 .env
 *.log
+
+# Outils locaux non suivis
+.agents/
+codex
+skills-lock.json
