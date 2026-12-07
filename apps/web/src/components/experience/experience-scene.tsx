@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Grid, Html, Line, OrbitControls, RoundedBox } from "@react-three/drei";
+import { Grid, Line, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import {
@@ -46,32 +46,82 @@ type SceneProps = {
   focusNonce: number;
   reduced: boolean;
   visible?: boolean;
+  compact?: boolean;
   onSelect: (id: string) => void;
 };
 
+type SceneLabels = RefObject<Record<string, HTMLDivElement | null>>;
+
 export function ExperienceScene(props: SceneProps) {
+  const labels = useRef<Record<string, HTMLDivElement | null>>({});
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const activeServers = DEMO_SERVERS.filter((server) => server.id === props.selectedId || server.id === hoveredId);
+
   return (
-    <Canvas
-      dpr={[1, 1.6]}
-      frameloop={props.visible === false ? "never" : "always"}
-      camera={{ position: [8.6, 7.4, 10.6], fov: 38, near: 0.1, far: 60 }}
-      gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
-    >
-      <color attach="background" args={["#050810"]} />
-      <fog attach="fog" args={["#050810", 14, 30]} />
-      <ambientLight intensity={0.72} />
-      <directionalLight position={[7, 11, 5]} intensity={1.8} color="#dbeafe" />
-      <pointLight position={[0, 1.6, 0]} intensity={14} distance={8} decay={2} color="#38bdf8" />
-      <CameraFit />
-      <Suspense fallback={null}>
-        <City {...props} />
-      </Suspense>
-    </Canvas>
+    <>
+      <Canvas
+        dpr={[1, 1.6]}
+        frameloop={props.visible === false ? "never" : "always"}
+        camera={{ position: [8.6, 7.4, 10.6], fov: 38, near: 0.1, far: 60 }}
+        gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+      >
+        <color attach="background" args={["#050810"]} />
+        <fog attach="fog" args={["#050810", 14, 30]} />
+        <ambientLight intensity={0.72} />
+        <directionalLight position={[7, 11, 5]} intensity={1.8} color="#dbeafe" />
+        <pointLight position={[0, 1.6, 0]} intensity={14} distance={8} decay={2} color="#38bdf8" />
+        <CameraFit />
+        <Suspense fallback={null}>
+          <City {...props} labels={labels} hoveredId={hoveredId} onHover={setHoveredId} />
+        </Suspense>
+      </Canvas>
+      <div className={styles.sceneLabelLayer} aria-hidden="true">
+        <div ref={(element) => { labels.current.core = element; }} className={`${styles.labelAnchor} ${styles.coreLabel}`}>
+          <span /> VIGIL CORE
+        </div>
+        {activeServers.map((server) => (
+          <div
+            key={server.id}
+            ref={(element) => { labels.current[server.id] = element; }}
+            className={`${styles.labelAnchor} ${styles.sceneLabel}`}
+            data-status={statusFor(server, props.phase)}
+          >
+            <span>{server.name}</span>
+            <small>{server.city[props.locale]}</small>
+            <b>{Math.round(metricFor(server, props.phase).cpu)}%</b>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
+function useSceneLabel(labels: SceneLabels, id: string, anchor: RefObject<THREE.Group | null>, distanceFactor: number) {
+  const position = useMemo(() => new THREE.Vector3(), []);
+  const cameraPosition = useMemo(() => new THREE.Vector3(), []);
+
+  useFrame(({ camera, size }) => {
+    const element = labels.current[id];
+    if (!element || !anchor.current || !(camera instanceof THREE.PerspectiveCamera)) return;
+
+    // La scène projette uniquement la position. Le DOM appartient à la page React.
+    camera.updateMatrixWorld();
+    anchor.current.getWorldPosition(position);
+    const distance = position.distanceTo(camera.getWorldPosition(cameraPosition));
+    position.project(camera);
+    const visible = position.z >= -1 && position.z <= 1 && distance > 0;
+    element.style.visibility = visible ? "visible" : "hidden";
+    if (!visible) return;
+
+    const x = (1 + position.x) * size.width / 2;
+    const y = (1 - position.y) * size.height / 2;
+    const scale = distanceFactor * camera.projectionMatrix.elements[5] / (2 * distance);
+    element.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) translate(-50%, -50%)`;
+    element.style.zIndex = String(Math.round(4 * (camera.far - distance) / (camera.far - camera.near)));
+  });
+}
+
 function City({
-  locale,
   phase,
   view,
   selectedId,
@@ -80,8 +130,10 @@ function City({
   overviewNonce,
   reduced,
   onSelect,
-}: SceneProps) {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  labels,
+  hoveredId,
+  onHover,
+}: SceneProps & { labels: SceneLabels; hoveredId: string | null; onHover: (id: string | null) => void }) {
   const windows = useWindowTexture();
   const glow = useGlowTexture();
   const selected = DEMO_SERVERS.find((server) => server.id === selectedId) ?? DEMO_SERVERS[0];
@@ -108,39 +160,17 @@ function City({
         infiniteGrid
       />
 
-      <Core reduced={reduced} />
+      <Core reduced={reduced} labels={labels} />
 
-      {DEMO_SERVERS.map((server) => (
-        <group key={server.id}>
-          <group visible={view === "city"}>
-            <ServerTower
-              server={server}
-              phase={phase}
-              locale={locale}
-              selected={server.id === selectedId}
-              hovered={server.id === hoveredId}
-              reduced={reduced}
-              windows={windows}
-              glow={glow}
-              onSelect={onSelect}
-              onHover={setHoveredId}
-            />
-          </group>
-          <group visible={view === "graph"}>
-            <GraphNode
-              server={server}
-              phase={phase}
-              locale={locale}
-              selected={server.id === selectedId}
-              hovered={server.id === hoveredId}
-              reduced={reduced}
-              glow={glow}
-              onSelect={onSelect}
-              onHover={setHoveredId}
-            />
-          </group>
-        </group>
-      ))}
+      {DEMO_SERVERS.map((server) => {
+        const props = {
+          server, phase, selected: server.id === selectedId, hovered: server.id === hoveredId,
+          reduced, glow, labels, onSelect, onHover,
+        };
+        return view === "city"
+          ? <ServerTower key={server.id} {...props} windows={windows} />
+          : <GraphNode key={server.id} {...props} />;
+      })}
 
       {DEMO_SERVERS.map((server) => (
         <CoreLink
@@ -261,10 +291,12 @@ function Ground() {
   );
 }
 
-function Core({ reduced }: { reduced: boolean }) {
+function Core({ reduced, labels }: { reduced: boolean; labels: SceneLabels }) {
   const gem = useRef<THREE.Mesh>(null);
   const ring = useRef<THREE.Mesh>(null);
   const ringTwo = useRef<THREE.Mesh>(null);
+  const label = useRef<THREE.Group>(null);
+  useSceneLabel(labels, "core", label, 10);
 
   useFrame(({ clock }) => {
     if (reduced) return;
@@ -310,30 +342,19 @@ function Core({ reduced }: { reduced: boolean }) {
         <torusGeometry args={[0.78, 0.006, 8, 80]} />
         <meshBasicMaterial color="#818cf8" transparent opacity={0.4} />
       </mesh>
-      <Html
-        center
-        position={[0, 1.75, 0]}
-        distanceFactor={10}
-        zIndexRange={[4, 0]}
-        style={{ pointerEvents: "none" }}
-      >
-        <div className={styles.coreLabel}>
-          <span /> VIGIL CORE
-        </div>
-      </Html>
+      <group ref={label} position={[0, 1.75, 0]} />
     </group>
   );
 }
 
-type TowerProps = {
+type ServerProps = {
   server: DemoServer;
   phase: Phase;
-  locale: Locale;
   selected: boolean;
   hovered: boolean;
   reduced: boolean;
-  windows: THREE.Texture | null;
   glow: THREE.Texture | null;
+  labels: SceneLabels;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 };
@@ -341,15 +362,15 @@ type TowerProps = {
 function ServerTower({
   server,
   phase,
-  locale,
   selected,
   hovered,
   reduced,
   windows,
   glow,
+  labels,
   onSelect,
   onHover,
-}: TowerProps) {
+}: ServerProps & { windows: THREE.Texture | null }) {
   const [x, z] = scenePosition(server);
   const status = statusFor(server, phase);
   const metrics = metricFor(server, phase);
@@ -372,6 +393,7 @@ function ServerTower({
     if (beacon.current) beacon.current.position.y = height + 0.12;
     if (label.current) label.current.position.y = height + 0.58;
   });
+  useSceneLabel(labels, server.id, label, 9);
 
   return (
     <group
@@ -462,55 +484,30 @@ function ServerTower({
         </group>
       )}
 
-      <group ref={label}>
-        <Html
-          center
-          distanceFactor={9}
-          zIndexRange={[4, 0]}
-          style={{ pointerEvents: "none", opacity: selected || hovered ? 1 : 0 }}
-        >
-          {(selected || hovered) && (
-            <div className={styles.sceneLabel} data-status={status}>
-              <span>{server.name}</span>
-              <small>{server.city[locale]}</small>
-              <b>{Math.round(metrics.cpu)}%</b>
-            </div>
-          )}
-        </Html>
-      </group>
+      <group ref={label} />
     </group>
   );
 }
 
-type GraphNodeProps = {
-  server: DemoServer;
-  phase: Phase;
-  locale: Locale;
-  selected: boolean;
-  hovered: boolean;
-  reduced: boolean;
-  glow: THREE.Texture | null;
-  onSelect: (id: string) => void;
-  onHover: (id: string | null) => void;
-};
-
 function GraphNode({
   server,
   phase,
-  locale,
   selected,
   hovered,
   reduced,
   glow,
+  labels,
   onSelect,
   onHover,
-}: GraphNodeProps) {
+}: ServerProps) {
   const [x, z] = scenePosition(server);
   const status = statusFor(server, phase);
   const metrics = metricFor(server, phase);
   const color = STATUS_COLORS[status];
   const nodeY = 0.72 + (metrics.cpu / 100) * 2.1;
   const ring = useRef<THREE.Mesh>(null);
+  const label = useRef<THREE.Group>(null);
+  useSceneLabel(labels, server.id, label, 9);
 
   // L'anneau ouvert tourne autour du nœud : le graphe reste vivant sans
   // ajouter de bâtiments ni de particules supplémentaires.
@@ -597,22 +594,7 @@ function GraphNode({
         </group>
       )}
 
-      <group position={[0, nodeY + 0.42, 0]}>
-        <Html
-          center
-          distanceFactor={9}
-          zIndexRange={[4, 0]}
-          style={{ pointerEvents: "none", opacity: selected || hovered ? 1 : 0 }}
-        >
-          {(selected || hovered) && (
-            <div className={styles.sceneLabel} data-status={status}>
-              <span>{server.name}</span>
-              <small>{server.city[locale]}</small>
-              <b>{Math.round(metrics.cpu)}%</b>
-            </div>
-          )}
-        </Html>
-      </group>
+      <group ref={label} position={[0, nodeY + 0.42, 0]} />
 
       {/* Zone de clic large, invisible mais raycastable. */}
       <mesh position={[0, 1.25, 0]}>

@@ -14,11 +14,16 @@ export function GlobeHero({ label }: { label: string }) {
   const globeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setMode(query.matches ? "reduced" : "full");
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const compact = window.matchMedia("(max-width: 820px), (pointer: coarse)");
+    const update = () => setMode(motion.matches || compact.matches ? "reduced" : "full");
     update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
+    motion.addEventListener("change", update);
+    compact.addEventListener("change", update);
+    return () => {
+      motion.removeEventListener("change", update);
+      compact.removeEventListener("change", update);
+    };
   }, []);
 
   // Le globe accompagne la sortie du hero : il grandit et s'efface doucement

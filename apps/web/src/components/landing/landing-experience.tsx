@@ -47,6 +47,20 @@ const ExperienceScene = dynamic(
   },
 );
 
+function useCompactScene() {
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 900px), (pointer: coarse)");
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  return compact;
+}
+
 function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
 
@@ -65,6 +79,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
   const t = landingCopy[locale];
   const s = experienceCopy[locale];
   const reduced = useReducedMotion();
+  const compact = useCompactScene();
 
   const [phase, setPhase] = useState<Phase>("alert");
   const [view, setView] = useState<SceneView>("city");
@@ -212,6 +227,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                   focusNonce={focusNonce}
                   reduced={reduced}
                   visible={visible}
+                  compact={compact}
                   onSelect={selectServer}
                 />
                 {!visible && (

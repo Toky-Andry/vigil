@@ -3,13 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ArrowLeft, Check, Clock3, Server, TriangleAlert } from "lucide-react";
 import { SeverityBadge, StatusBadge } from "@/components/alerts/badges";
 import { ChartCard } from "@/components/charts/chart-card";
-import { TimeChart, type Series } from "@/components/charts/time-chart";
+import type { Series } from "@/components/charts/time-chart";
 import { useIncidents } from "@/hooks/use-incidents";
 import { fetchIncidentDetail, type IncidentDetail } from "@/lib/incidents-api";
 import { METHOD_LABELS } from "@/lib/incident-labels";
+
+const TimeChart = dynamic(
+  () => import("@/components/charts/time-chart").then((module) => module.TimeChart),
+  { ssr: false, loading: () => null },
+);
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { lastValue, toRows } from "@/lib/chart-data";
 

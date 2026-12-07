@@ -2,14 +2,19 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ChartCard } from "@/components/charts/chart-card";
-import { TimeChart } from "@/components/charts/time-chart";
 import { OnlineBadge } from "@/components/servers/online-badge";
 import { RangePicker } from "@/components/range-picker";
 import { useMetrics } from "@/hooks/use-metrics";
 import type { RangeKey } from "@/lib/api";
 import { lastValue, scaleNetwork, toRows } from "@/lib/chart-data";
 import { formatDateTime, formatPct } from "@/lib/format";
+
+const TimeChart = dynamic(
+  () => import("@/components/charts/time-chart").then((module) => module.TimeChart),
+  { ssr: false, loading: () => null },
+);
 
 const PERCENT_CHARTS = [
   { title: "CPU", key: "cpu", color: "#4d8eff" },
