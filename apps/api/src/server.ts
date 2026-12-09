@@ -16,7 +16,11 @@ import { workspaceRoutes } from "./routes/workspaces.js";
 import { authRoutes } from "./routes/auth.js";
 import { requireUser } from "./auth.js";
 
+const production = process.env.NODE_ENV === "production";
 const app = Fastify({
+  // Render place l'API derrière un proxy. Sans ce réglage, toutes les
+  // requêtes partagent l'adresse du proxy et les limites de débit sont fausses.
+  trustProxy: production ? (_address: string, hop: number) => hop < 1 : false,
   logger: { serializers: { req: (req) => ({
     method: req.method,
     url: req.url && /^\/api\/v1\/auth\/(google|github)\/callback\?/.test(req.url) ? req.url.split("?", 1)[0] : req.url,
@@ -25,6 +29,20 @@ const app = Fastify({
     remotePort: req.socket?.remotePort,
   }) } },
   bodyLimit: 16 * 1024,
+});
+
+app.addHook("onSend", async (_req, reply, payload) => {
+  reply.header("x-content-type-options", "nosniff");
+  reply.header("x-frame-options", "DENY");
+  reply.header("referrer-policy", "no-referrer");
+  reply.header("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  reply.header("cross-origin-opener-policy", "same-origin");
+  reply.header("cross-origin-resource-policy", "cross-origin");
+  reply.header("content-security-policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  reply.header("cache-control", "no-store");
+  reply.header("x-permitted-cross-domain-policies", "none");
+  if (production) reply.header("strict-transport-security", "max-age=31536000; includeSubDomains");
+  return payload;
 });
 
 app.get("/health", async (_req, reply) => {
@@ -37,7 +55,7 @@ app.get("/health", async (_req, reply) => {
 });
 
 await app.register(cors, { origin: corsOrigins, credentials: true, methods: ["GET", "HEAD", "POST", "PUT", "DELETE"] });
-await app.register(websocket);
+await app.register(websocket, { options: { maxPayload: 1024 } });
 
 await app.register(ingestRoutes, { prefix: "/api/v1" });
 await app.register(authRoutes, { prefix: "/api/v1" });

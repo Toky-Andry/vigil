@@ -4,11 +4,13 @@ Vigil surveille des serveurs, collecte leurs métriques et signale les incidents
 
 Le cahier des charges décrit le périmètre de Vigil, les critères de validation et le protocole d’évaluation. [Cahier des charges](docs/cahier-des-charges.md)
 
+Avant une mise en ligne, suivez le [contrôle de sécurité](docs/security-checklist.md).
+
 Si Vigil tourne déjà, suivez le [parcours du premier serveur](#créer-un-compte-et-ajouter-son-premier-serveur) ou les étapes pour [inviter un collègue](#partager-un-espace).
 
 ## Prérequis
 
-- Windows avec PowerShell, Node.js et npm
+- Windows avec PowerShell, Node.js 22.9 ou plus récent, et npm
 - Python 3.11 ou 3.12 pour le service d'anomalies
 - Docker Desktop si PostgreSQL n'est pas déjà démarré
 

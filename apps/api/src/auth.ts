@@ -8,10 +8,13 @@ import { pool } from "./db.js";
 import { corsOrigins } from "./config.js";
 
 const scrypt = promisify(scryptCallback);
-const COOKIE_NAME = "vigil_session";
+const production = process.env.NODE_ENV === "production";
+// Le site et l'API sont sur deux domaines différents avec l'offre gratuite
+// Vercel + Render. Un cookie Lax ne partirait pas avec les requêtes fetch.
+const COOKIE_NAME = production ? "__Host-vigil_session" : "vigil_session";
 const SESSION_DAYS = 7;
 const sessionEnds = new EventEmitter();
-const cookieAttributes = `Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
+const cookieAttributes = `Path=/; HttpOnly; SameSite=${production ? "None" : "Lax"}${production ? "; Secure" : ""}`;
 
 export const loginCredentials = z.object({
   email: z.string().trim().email().max(254).toLowerCase(),

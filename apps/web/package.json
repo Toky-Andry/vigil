@@ -18,6 +18,9 @@
     "recharts": "^3.10.1",
     "three": "^0.187.0"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.1"
+  },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

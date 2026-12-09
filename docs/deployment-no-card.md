@@ -4,32 +4,33 @@ Cette approche utilise uniquement des offres gratuites sans carte :
 
 - **Site web** : Vercel (Hobby, gratuit)
 - **API Node/Fastify** : Render (Web Service gratuit, Docker)
-- **Base PostgreSQL** : Neon (Free Tier, gratuit)
+- **Base PostgreSQL** : Supabase (Free, gratuit)
 - **Agent** : reste sur la machine surveillée, comme en local
 - **Détection Python** : soit sur votre PC, soit sur un hébergeur gratuit Docker
 
-Limites à connaître : Render met un service gratuit en veille après 15 minutes sans trafic HTTP ; Neon suspend le calcul après inactivité mais conserve les données. Un ping régulier (UptimeRobot gratuit) garde l'API réveillée. Le démarrage à froid peut prendre quelques secondes.
+Limites à connaître : Render met un service gratuit en veille après 15 minutes sans trafic HTTP ; Supabase met un projet en pause après 7 jours sans activité. Un ping régulier (UptimeRobot gratuit) garde l'API réveillée. Le démarrage à froid peut prendre quelques secondes.
 
-## 1. Base de données Neon
+Lisez le [contrôle de sécurité](security-checklist.md) avant la mise en ligne. Deux points peuvent bloquer : l'API Data de Supabase et le cookie entre deux domaines différents.
 
-1. Créez un compte sur Neon sans carte bancaire.
+## 1. Base de données Supabase
+
+1. Créez un compte sur Supabase sans carte bancaire.
 2. Créez un projet `vigil` et une base `vigil`.
-3. Copiez la chaîne `DATABASE_URL` (avec `sslmode=require`).
-4. Appliquez les migrations SQL de `infra/db` dans l'ordre avec `psql` ou l'éditeur SQL Neon.
+3. Copiez la chaîne `DATABASE_URL` du pooler, avec `sslmode=require`.
+4. Désactivez **Data API** (`Project Settings → API → Data API`) ou appliquez la migration `infra/db/012_rls.sql`.
+5. Appliquez les migrations SQL de `infra/db` dans l'ordre avec `psql` ou l'éditeur SQL Supabase.
 
-## Remarque importante sur Neon
+## Remarque sur Neon
 
-Neon Free donne 100 CU-heures de calcul par mois. Vigil écrit des métriques toutes les 10 secondes, donc la base reste active presque tout le temps. Le quota peut donc être dépassé avant la fin du mois.
-
-Pour une surveillance continue, **Supabase Free** est souvent plus adapté : 500 Mo de base, pas de quota de calcul en CU-heures, et mise en veille seulement après 7 jours sans activité. Utilisez la même chaîne PostgreSQL dans `DATABASE_URL`.
+Neon Free donne 100 CU-heures de calcul par mois. Vigil écrit des métriques toutes les 10 secondes, donc la base reste active presque tout le temps. Le quota peut donc être dépassé avant la fin du mois. Supabase Free donne 500 Mo et ne facture pas de CU-heures, mais met le projet en pause après 7 jours sans activité.
 
 ## 2. API sur Render
 
 1. Créez un compte Render sans carte.
 2. Nouveau **Web Service** depuis ce dépôt, ou utilisez `render.yaml`.
-3. Répertoire racine : `apps/api` ; Dockerfile : `apps/api/Dockerfile`.
+3. Contexte Docker : racine du dépôt (`.`) ; Dockerfile : `apps/api/Dockerfile`. Le contexte racine est nécessaire pour copier `infra/db` dans l'image.
 4. Variables d'environnement :
-   - `DATABASE_URL` : chaîne Neon
+   - `DATABASE_URL` : chaîne PostgreSQL Supabase, avec `sslmode=require`
    - `HOST=0.0.0.0`
    - `CORS_ORIGINS=https://votre-site.vercel.app`
    - `VIGIL_WEB_ORIGIN=https://votre-site.vercel.app`
@@ -90,7 +91,8 @@ Si vous activez Google ou GitHub, mettez à jour les URI de retour vers `https:/
 
 ## Limites de cette pile
 
-- Démarrage à froid de Render et Neon.
-- 0,5 Go de données sur Neon Free.
+- Démarrage à froid de Render et Supabase.
+- 500 Mo de données sur Supabase Free.
 - Render Free met le service en veille sans trafic.
 - L'agent et la détection Python dépendent de votre PC si vous ne les hébergez pas.
+- Avec les domaines gratuits `*.vercel.app` et `*.onrender.com`, le cookie de session est un cookie tiers. Utilisez un domaine commun (`vigil.example.com` et `api.vigil.example.com`) pour une connexion fiable dans tous les navigateurs.

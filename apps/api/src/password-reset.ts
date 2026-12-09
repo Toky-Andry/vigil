@@ -9,7 +9,8 @@ export type SendPasswordReset = (email: string, token: string) => Promise<void>;
 
 export const sendPasswordReset: SendPasswordReset = async (email, token) => {
   const url = new URL("/reset-password", config.VIGIL_WEB_ORIGIN);
-  url.searchParams.set("token", token);
+  // Le fragment n'est pas envoyé au serveur, ni dans le Referer, ni dans les journaux.
+  url.hash = "token=" + token;
   await sendMail(
     email,
     "Réinitialisez votre mot de passe Vigil",

@@ -1,15 +1,16 @@
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { API_URL } from "@/lib/api";
+import { useUrlHash } from "@/lib/invitation-hash";
 
-function ResetForm() {
-  const params = useSearchParams();
+export default function ResetPasswordPage() {
+  const params = useUrlHash();
   const router = useRouter();
-  const token = params.get("token") ?? "";
+  const token = /^#token=([A-Za-z0-9_-]{43})$/.exec(params)?.[1] ?? "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [pending, setPending] = useState(false);
@@ -75,13 +76,5 @@ function ResetForm() {
         </p>
       </section>
     </main>
-  );
-}
-
-export default function ResetPasswordPage() {
-  return (
-    <Suspense fallback={null}>
-      <ResetForm />
-    </Suspense>
   );
 }

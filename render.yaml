@@ -3,7 +3,7 @@ services:
     name: vigil-api
     env: docker
     dockerfilePath: apps/api/Dockerfile
-    dockerContext: apps/api
+    dockerContext: .
     plan: free
     healthCheckPath: /health
     envVars:

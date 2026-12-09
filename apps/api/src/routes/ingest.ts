@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "../db.js";
 import { hashKey } from "../apiKey.js";
 import { publish } from "../events/bus.js";
+import { checkRateLimit } from "../rate-limit.js";
 
 const Body = z.object({
   ts: z.coerce.date().optional(),
@@ -28,6 +29,11 @@ function extractKey(headers: Record<string, unknown>): string | null {
 
 export async function ingestRoutes(app: FastifyInstance) {
   app.post("/ingest", async (req, reply) => {
+    // Une clé agent valide peut sinon remplir la base sans limite.
+    const ipLimit = checkRateLimit(`ingest-ip:${req.ip}`, 600, 60_000);
+    if (!ipLimit.allowed) {
+      return reply.header("retry-after", String(ipLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     const key = extractKey(req.headers);
     if (!key) return reply.code(401).send({ error: "missing_api_key" });
 
@@ -39,6 +45,10 @@ export async function ingestRoutes(app: FastifyInstance) {
       return reply.code(401).send({ error: "invalid_api_key" });
     }
     const serverId: string = rows[0].id;
+    const serverLimit = checkRateLimit(`ingest-server:${serverId}`, 120, 60_000);
+    if (!serverLimit.allowed) {
+      return reply.header("retry-after", String(serverLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
 
     const parsed = Body.safeParse(req.body);
     if (!parsed.success) {
