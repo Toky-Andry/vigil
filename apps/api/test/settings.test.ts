@@ -6,7 +6,7 @@ import Fastify from "fastify";
 import pg from "pg";
 import type { Rule } from "../src/alerts/rules.js";
 
-test("Modifier une règle en session et l’appliquer au prochain cycle", async (t) => {
+test("Règles de détection et cycle de vie des alertes", async (t) => {
   const connectionString = process.env.VIGIL_TEST_DATABASE_URL;
   assert.ok(connectionString, "Définissez VIGIL_TEST_DATABASE_URL vers une base de test migrée.");
   const db = new pg.Client({ connectionString });
@@ -29,9 +29,12 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
         await pool.query(sql);
       }
       await app.register(authRoutes);
+      await app.register((await import("../src/routes/ingest.js")).ingestRoutes);
       await app.register(async (dashboard) => {
         dashboard.addHook("onRequest", requireUser);
         await dashboard.register(settingsRoutes);
+        await dashboard.register((await import("../src/routes/servers.js")).serverRoutes);
+        await dashboard.register((await import("../src/routes/incidents.js")).incidentRoutes);
       });
       const email = "settings@example.test";
       const password = randomUUID();
@@ -98,6 +101,44 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
           );
           await runAlertCycle();
           assert.equal((await pool.query("SELECT id FROM incidents WHERE server_id=$1 AND metric='cpu_pct'", [server.id])).rowCount, expected);
+        }
+      });
+
+      await t.test("Heartbeat : interruption, incident unique et reprise de la collecte", async () => {
+        const created = await app.inject({ method: "POST", url: "/servers", headers, payload: { name: "worker" } });
+        assert.equal(created.statusCode, 201);
+        const worker = created.json<{ id: string; api_key: string }>();
+        const send = (ts: Date) => app.inject({
+          method: "POST", url: "/ingest", headers: { "x-api-key": worker.api_key },
+          payload: { ts, cpu_pct: 25, ram_pct: 40, disk_pct: 30 },
+        });
+        const status = async () => {
+          const response = await app.inject({ url: "/servers", headers });
+          return response.json<{ id: string; status: string }[]>().find(row => row.id === worker.id)?.status;
+        };
+        assert.equal((await send(new Date(Date.now() - 90_000))).statusCode, 202);
+        assert.equal(await status(), "online");
+        await pool.query("UPDATE servers SET last_seen_at = now() - interval '90 seconds' WHERE id=$1", [worker.id]);
+        await runAlertCycle();
+        await runAlertCycle();
+        assert.equal(await status(), "offline");
+        const open = await app.inject({ url: "/incidents?status=open", headers });
+        const alerts = open.json<{ id: string; server_id: string; method: string }[]>().filter(row => row.server_id === worker.id);
+        assert.equal(alerts.length, 1);
+        assert.equal(alerts[0].method, "heartbeat");
+
+        assert.equal((await send(new Date())).statusCode, 202);
+        await runAlertCycle();
+        assert.equal(await status(), "online");
+        const detail = await app.inject({ url: `/incidents/${alerts[0].id}`, headers });
+        assert.equal(detail.statusCode, 200);
+        assert.equal(detail.json().incident.status, "resolved");
+        assert.ok(detail.json().incident.resolved_at);
+        for (const range of ["1h", "6h", "24h", "7d"]) {
+          const history = await app.inject({ url: `/servers/${worker.id}/metrics?range=${range}`, headers });
+          assert.equal(history.statusCode, 200);
+          assert.equal(history.json().range, range);
+          assert.ok(history.json().points.length > 0);
         }
       });
     } finally {

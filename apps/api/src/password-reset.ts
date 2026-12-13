@@ -54,7 +54,7 @@ export async function confirmPasswordReset(token: string, newPassword: string): 
   try {
     await db.query("BEGIN");
     const { rows: resetRows } = await db.query<{ user_id: string }>(
-      "SELECT user_id FROM password_resets WHERE token_hash = $1 AND expires_at > now()",
+      "DELETE FROM password_resets WHERE token_hash = $1 AND expires_at > now() RETURNING user_id",
       [hash],
     );
     const reset = resetRows[0];
@@ -67,11 +67,9 @@ export async function confirmPasswordReset(token: string, newPassword: string): 
     await db.query("UPDATE users SET password_hash = $1 WHERE id = $2", [passwordHash, reset.user_id]);
 
     const { rows: sessions } = await db.query<{ token_hash: string }>(
-      "SELECT token_hash FROM user_sessions WHERE user_id = $1",
+      "DELETE FROM user_sessions WHERE user_id = $1 RETURNING token_hash",
       [reset.user_id],
     );
-    await db.query("DELETE FROM user_sessions WHERE user_id = $1", [reset.user_id]);
-    await db.query("DELETE FROM password_resets WHERE user_id = $1", [reset.user_id]);
     await db.query("COMMIT");
 
     for (const session of sessions) {

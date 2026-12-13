@@ -815,6 +815,7 @@ function CameraRig({
       makeDefault
       target={[0, 1.15, 0]}
       enablePan={false}
+      enableZoom={false}
       enableDamping
       dampingFactor={0.08}
       minDistance={6.5}

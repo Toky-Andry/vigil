@@ -5,7 +5,7 @@ import test from "node:test";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 
-test("Une déconnexion ou une expiration ferme la session HTTP et son flux en direct", async (t) => {
+test("Révocation des sessions HTTP et des flux en direct", async (t) => {
   assert.ok(process.env.VIGIL_TEST_DATABASE_URL, "Définissez VIGIL_TEST_DATABASE_URL vers une base de test migrée.");
   process.env.DATABASE_URL = process.env.VIGIL_TEST_DATABASE_URL;
   const { pool } = await import("../src/db.js");
@@ -25,7 +25,13 @@ test("Une déconnexion ou une expiration ferme la session HTTP et son flux en di
     }
   });
   await app.register(websocket);
-  await app.register(authRoutes);
+  let resetToken = "";
+  await app.register(authRoutes, {
+    sendPasswordReset: async (recipient: string, token: string) => {
+      assert.equal(recipient, email);
+      resetToken = token;
+    },
+  });
   await app.register(streamRoutes);
   await app.ready();
   const { rows: [user] } = await pool.query(
@@ -33,7 +39,7 @@ test("Une déconnexion ou une expiration ferme la session HTTP et son flux en di
     [email, await hashPassword(password)],
   );
 
-  for (const scenario of ["déconnexion", "expiration"]) {
+  for (const scenario of ["déconnexion", "expiration", "réinitialisation à usage unique"]) {
     await t.test(scenario, async () => {
       const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });
       assert.equal(login.statusCode, 200);
@@ -50,6 +56,20 @@ test("Une déconnexion ou une expiration ferme la session HTTP et son flux en di
         if (scenario === "déconnexion") {
           const logout = await app.inject({ method: "POST", url: "/auth/logout", headers });
           assert.equal(logout.statusCode, 204);
+        } else if (scenario === "réinitialisation à usage unique") {
+          const request = await app.inject({ method: "POST", url: "/auth/password/request", payload: { email } });
+          assert.equal(request.statusCode, 204);
+          assert.ok(resetToken);
+          const newPassword = randomUUID();
+          const confirm = () => app.inject({
+            method: "POST", url: "/auth/password/confirm", payload: { token: resetToken, password: newPassword },
+          });
+          const confirmations = await Promise.all([confirm(), confirm()]);
+          assert.deepEqual(confirmations.map(response => response.statusCode).sort(), [204, 400]);
+          assert.equal((await confirm()).statusCode, 400);
+          const loginWith = (value: string) => app.inject({ method: "POST", url: "/auth/login", payload: { email, password: value } });
+          assert.equal((await loginWith(password)).statusCode, 401);
+          assert.equal((await loginWith(newPassword)).statusCode, 200);
         }
         assert.equal((await closed)[0], 1008);
         assert.equal((await app.inject({ url: "/auth/me", headers })).statusCode, 401);
