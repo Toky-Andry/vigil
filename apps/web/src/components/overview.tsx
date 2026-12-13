@@ -1,40 +1,93 @@
 "use client";
 
 import Link from "next/link";
-import { Plus, ServerOff } from "lucide-react";
+import { useState } from "react";
+import { CircleAlert, Plus, Radio, Server, ServerOff, WifiOff } from "lucide-react";
 import { ServerCard } from "@/components/server-card";
 import { useServers } from "@/hooks/use-servers";
-import { API_URL } from "@/lib/api";
+import type { ServerSummary } from "@/lib/api";
+
+const filters = [
+  { key: "all", label: "Serveurs", Icon: Server, color: "text-primary" },
+  { key: "online", label: "En ligne", Icon: Radio, color: "text-success" },
+  { key: "offline", label: "Hors ligne", Icon: WifiOff, color: "text-muted" },
+  { key: "affected", label: "En incident", Icon: CircleAlert, color: "text-danger" },
+] as const;
+
+type Filter = typeof filters[number]["key"];
+
+function matches(server: ServerSummary, filter: Filter) {
+  if (filter === "all") return true;
+  if (filter === "affected") return server.open_incidents > 0;
+  return server.status === filter;
+}
+
+const severityRank = { critical: 0, warning: 1, info: 2 };
+
+function priority(server: ServerSummary) {
+  if (server.priority_incident) return severityRank[server.priority_incident.severity];
+  return server.status === "offline" ? 3 : 4;
+}
 
 export function Overview() {
-  const { servers, error } = useServers();
-
-  if (error && !servers) {
-    return (
-      <div className="rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm">
-        API injoignable ({error}). Vérifie qu&apos;elle tourne sur {API_URL}.
-      </div>
-    );
-  }
-  if (!servers) return <p className="text-sm text-muted">Chargement…</p>;
-  if (servers.length === 0) {
-    return <section className="rounded-lg border border-border bg-surface p-5">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <ServerOff size={18} className="text-muted" aria-hidden="true" />
-        Aucun serveur à surveiller
-      </h2>
-      <Link href="/servers?add=1" className="mt-3 inline-flex items-center gap-2 rounded-md bg-primary-strong px-3 py-2 text-sm font-semibold text-bg">
-        <Plus size={15} aria-hidden="true" />
-        Ajouter mon premier serveur
-      </Link>
-    </section>;
-  }
+  const { servers, error, refresh } = useServers();
+  const [filter, setFilter] = useState<Filter>("all");
+  const visible = servers?.filter(server => matches(server, filter))
+    .sort((left, right) => priority(left) - priority(right));
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {servers.map((s) => (
-        <ServerCard key={s.id} server={s} />
-      ))}
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Vue d’ensemble</h1>
+        <Link href="/servers?add=1" className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-bg hover:brightness-110">
+          <Plus size={16} aria-hidden="true" />
+          Ajouter un serveur
+        </Link>
+      </header>
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm">
+          {servers ? "Actualisation interrompue. Les dernières données restent affichées." : "Impossible de charger les serveurs."}
+          <button type="button" className="font-semibold underline underline-offset-4" onClick={refresh}>Réessayer</button>
+        </div>
+      )}
+      {!servers && !error && <p role="status" className="text-sm text-muted">Chargement des serveurs…</p>}
+      {servers?.length === 0 && (
+        <section className="rounded-lg border border-border bg-surface p-5">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <ServerOff size={18} className="text-muted" aria-hidden="true" />
+            Aucun serveur à surveiller
+          </h2>
+          <p className="mt-2 text-sm text-muted">Ajoutez un serveur pour obtenir une clé d’agent et commencer la collecte.</p>
+        </section>
+      )}
+      {servers && servers.length > 0 && visible && (
+        <>
+          <div role="group" aria-label="Filtrer les serveurs" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+            {filters.map(({ key, label, Icon, color }) => {
+              const count = servers.filter(server => matches(server, key)).length;
+              return (
+                <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
+                  className="flex flex-col items-start gap-2 border-b-2 border-transparent bg-bg px-3 py-3 text-left hover:bg-surface focus-visible:outline-offset-[-3px] aria-pressed:border-primary aria-pressed:bg-surface md:flex-row md:items-center md:justify-between">
+                  <span className="inline-flex items-center gap-2 text-sm">
+                    <Icon size={16} className={count ? color : "text-muted"} aria-hidden="true" />
+                    {label}
+                  </span>
+                  <span className="font-mono text-xl font-semibold">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          {visible.length === 0 ? (
+            <p role="status" className="text-sm text-muted">Aucun serveur pour ce filtre.{" "}
+              <button type="button" onClick={() => setFilter("all")} className="text-primary underline">Tout afficher</button>
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {visible.map(server => <ServerCard key={server.id} server={server} />)}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -25,7 +25,7 @@ export function SidebarItem({ item, active, badge = 0 }: Props) {
 
   const style = active ? ACTIVE : IDLE;
   return (
-    <Link href={item.href} className={`${BASE} ${style}`}>
+    <Link href={item.href} aria-current={active ? "page" : undefined} className={`${BASE} ${style}`}>
       <Icon size={18} />
       {item.label}
       {badge > 0 && (

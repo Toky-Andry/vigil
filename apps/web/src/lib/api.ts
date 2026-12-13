@@ -1,4 +1,5 @@
 import { openWorkspace, selectedWorkspace } from "./workspace-selection";
+import type { Incident } from "./incidents-api";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -39,6 +40,8 @@ type ServerInfo = {
 
 export type ServerSummary = ServerInfo & {
   latest: Latest | null;
+  open_incidents: number;
+  priority_incident: Pick<Incident, "id" | "severity" | "message"> | null;
 };
 
 export async function fetchServers(signal?: AbortSignal, includeRevoked = false): Promise<ServerSummary[]> {

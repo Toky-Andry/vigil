@@ -16,12 +16,12 @@ export type NavItem = {
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, enabled: true },
-  { href: "/servers", label: "Servers", icon: Server, enabled: true },
-  { href: "/alerts", label: "Alerts", icon: Bell, enabled: true },
+  { href: "/dashboard", label: "Vue d’ensemble", icon: LayoutDashboard, enabled: true },
+  { href: "/servers", label: "Serveurs", icon: Server, enabled: true },
+  { href: "/alerts", label: "Alertes", icon: Bell, enabled: true },
   { href: "/incidents", label: "Incidents", icon: TriangleAlert, enabled: true },
-  { href: "/methods", label: "Detection methods", icon: FlaskConical, enabled: true },
-  { href: "/settings", label: "Settings", icon: Settings, enabled: true },
+  { href: "/methods", label: "Détection", icon: FlaskConical, enabled: true },
+  { href: "/settings", label: "Paramètres", icon: Settings, enabled: true },
 ];
 
 export function isActive(href: string, pathname: string): boolean {

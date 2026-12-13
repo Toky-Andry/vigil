@@ -64,5 +64,5 @@ export function DashboardPage({ children }: { children: ReactNode }) {
     );
   }
 
-  return <main className="w-full max-w-7xl p-6">{children}</main>;
+  return <main className="w-full max-w-7xl p-4 sm:p-6">{children}</main>;
 }

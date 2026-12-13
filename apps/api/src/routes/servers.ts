@@ -62,11 +62,19 @@ export async function serverRoutes(app: FastifyInstance) {
     const { rows } = await pool.query(`
       SELECT ${SERVER_FIELDS},
              m.ts AS metric_ts, m.cpu_pct, m.ram_pct, m.disk_pct, m.load1,
-             m.net_rx_bps, m.net_tx_bps
+             m.net_rx_bps, m.net_tx_bps, coalesce(priority.total, 0) AS open_incidents,
+             priority.id AS incident_id, priority.severity, priority.message
       FROM servers s
       LEFT JOIN LATERAL (
         SELECT * FROM metrics WHERE server_id = s.id ORDER BY ts DESC LIMIT 1
       ) m ON true
+      LEFT JOIN LATERAL (
+        SELECT id, severity, message, (count(*) OVER ())::int AS total
+        FROM incidents WHERE server_id = s.id AND status <> 'resolved'
+        ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END,
+                 detected_at DESC, id
+        LIMIT 1
+      ) priority ON true
       WHERE s.workspace_id = $2 AND (s.revoked_at IS NULL OR $1::boolean)
       ORDER BY s.name
     `, [query.data.include_revoked === "true", req.workspaceId]);
@@ -79,6 +87,10 @@ export async function serverRoutes(app: FastifyInstance) {
       status: r.status,
       revoked_at: r.revoked_at,
       last_seen_at: r.last_seen_at,
+      open_incidents: r.open_incidents,
+      priority_incident: r.incident_id
+        ? { id: r.incident_id, severity: r.severity, message: r.message }
+        : null,
       latest: r.metric_ts
         ? {
             ts: r.metric_ts,

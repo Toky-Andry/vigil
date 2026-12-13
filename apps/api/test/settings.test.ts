@@ -112,24 +112,43 @@ test("Règles de détection et cycle de vie des alertes", async (t) => {
           method: "POST", url: "/ingest", headers: { "x-api-key": worker.api_key },
           payload: { ts, cpu_pct: 25, ram_pct: 40, disk_pct: 30 },
         });
-        const status = async () => {
+        const summary = async () => {
           const response = await app.inject({ url: "/servers", headers });
-          return response.json<{ id: string; status: string }[]>().find(row => row.id === worker.id)?.status;
+          const item = response.json<{
+            id: string; status: string; open_incidents: number;
+            priority_incident: { id: string; severity: string } | null;
+          }[]>().find(row => row.id === worker.id);
+          assert.ok(item);
+          return item;
         };
         assert.equal((await send(new Date(Date.now() - 90_000))).statusCode, 202);
-        assert.equal(await status(), "online");
+        const online = await summary();
+        assert.equal(online.status, "online");
+        assert.equal(online.open_incidents, 0);
+        assert.equal(online.priority_incident, null);
         await pool.query("UPDATE servers SET last_seen_at = now() - interval '90 seconds' WHERE id=$1", [worker.id]);
         await runAlertCycle();
         await runAlertCycle();
-        assert.equal(await status(), "offline");
+        assert.equal((await summary()).status, "offline");
         const open = await app.inject({ url: "/incidents?status=open", headers });
         const alerts = open.json<{ id: string; server_id: string; method: string }[]>().filter(row => row.server_id === worker.id);
         assert.equal(alerts.length, 1);
         assert.equal(alerts[0].method, "heartbeat");
+        await pool.query(
+          "INSERT INTO incidents (server_id, method, metric, severity) VALUES ($1, 'ewma', 'cpu_pct', 'warning')",
+          [worker.id],
+        );
+        const offline = await summary();
+        assert.equal(offline.open_incidents, 2);
+        assert.equal(offline.priority_incident?.id, alerts[0].id);
+        assert.equal(offline.priority_incident?.severity, "critical");
 
         assert.equal((await send(new Date())).statusCode, 202);
         await runAlertCycle();
-        assert.equal(await status(), "online");
+        const recovered = await summary();
+        assert.equal(recovered.status, "online");
+        assert.equal(recovered.open_incidents, 1);
+        assert.equal(recovered.priority_incident?.severity, "warning");
         const detail = await app.inject({ url: `/incidents/${alerts[0].id}`, headers });
         assert.equal(detail.statusCode, 200);
         assert.equal(detail.json().incident.status, "resolved");

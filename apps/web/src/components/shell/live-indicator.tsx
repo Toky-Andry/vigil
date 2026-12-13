@@ -18,7 +18,7 @@ export function LiveIndicator() {
         aria-hidden="true"
         className={live ? "text-success" : "text-muted/60"}
       />
-      {live ? "Live" : "Hors ligne"}
+      {live ? "En direct" : "Flux coupé"}
     </span>
   );
 }

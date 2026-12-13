@@ -4,22 +4,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV_ITEMS, isActive } from "@/lib/nav-items";
 
-// Navigation horizontale pour les écrans étroits (la barre latérale est masquée).
 export function MobileNav() {
   const pathname = usePathname();
   const items = NAV_ITEMS.filter((i) => i.enabled);
   return (
-    <nav className="flex gap-4 overflow-x-auto border-b border-border px-4 py-2 text-sm lg:hidden">
-      {items.map((i) => (
-        <Link
-          key={i.href}
-          href={i.href}
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap ${isActive(i.href, pathname) ? "text-primary" : "text-muted"}`}
-        >
-          <i.icon size={15} aria-hidden="true" />
-          {i.label}
-        </Link>
-      ))}
+    <nav aria-label="Navigation principale" className="grid grid-cols-3 gap-1 border-b border-border p-2 text-xs sm:grid-cols-6 lg:hidden">
+      {items.map((item) => {
+        const active = isActive(item.href, pathname);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-md text-center min-[900px]:flex-row min-[900px]:gap-2 ${active ? "bg-primary/10 text-primary" : "text-muted hover:bg-surface"}`}
+          >
+            <item.icon size={16} aria-hidden="true" />
+            {item.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

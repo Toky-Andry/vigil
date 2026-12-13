@@ -293,7 +293,7 @@ export function MethodsView() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[10px] tracking-[0.16em] text-primary uppercase">Detection methods</p>
+          <p className="font-mono text-[10px] tracking-[0.16em] text-primary uppercase">Méthodes de détection</p>
           <h1 className="mt-2 flex items-center gap-2.5 text-2xl font-semibold">
             <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
               <FlaskConical size={18} aria-hidden="true" />

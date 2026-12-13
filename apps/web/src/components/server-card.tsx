@@ -1,38 +1,58 @@
 import Link from "next/link";
-import { Cpu, HardDrive, MemoryStick, Server } from "lucide-react";
+import { ArrowUpRight, Cpu, HardDrive, MemoryStick, Server } from "lucide-react";
 import { Meter } from "@/components/meter";
 import { OnlineBadge } from "@/components/servers/online-badge";
+import { SeverityBadge } from "@/components/alerts/badges";
 import type { ServerSummary } from "@/lib/api";
+import { formatRelative } from "@/lib/format";
 
-const CARD = [
-  "block rounded-lg border border-border bg-surface p-4",
-  "transition-colors hover:border-primary-strong",
-].join(" ");
-const STALE = "opacity-60"; // les valeurs d'un serveur hors ligne sont périmées
+const accent = {
+  critical: "border-danger/60",
+  warning: "border-warning/60",
+  info: "border-primary/60",
+};
 
 export function ServerCard({ server }: { server: ServerSummary }) {
-  const m = server.latest;
-  const subtitle = [server.ip, server.os].filter(Boolean).join(" · ") || "—";
+  const { latest, priority_incident: incident } = server;
+  const subtitle = [server.ip, server.os].filter(Boolean).join(" · ");
+
   return (
-    <Link
-      href={`/servers/${server.id}`}
-      className={server.status === "offline" ? `${CARD} ${STALE}` : CARD}
-    >
-      <header className="flex items-start justify-between gap-2">
-        <div className="min-w-0 wrap-anywhere">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <Server size={15} className="shrink-0 text-primary" aria-hidden="true" />
-            {server.name}
-          </h2>
-          <p className="font-mono text-xs text-muted">{subtitle}</p>
-        </div>
-        <OnlineBadge status={server.status} />
-      </header>
-      <div className="mt-4 space-y-3">
-        <Meter label="CPU" value={m?.cpu_pct ?? null} icon={Cpu} />
-        <Meter label="RAM" value={m?.ram_pct ?? null} icon={MemoryStick} />
-        <Meter label="DISK" value={m?.disk_pct ?? null} icon={HardDrive} />
+    <article className={`relative flex min-w-0 flex-col rounded-lg border bg-surface p-4 hover:border-primary ${incident ? accent[incident.severity] : "border-border"}`}>
+      <Link href={`/servers/${server.id}`} className="group block after:absolute after:inset-0 after:rounded-lg">
+        <header className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1 basis-28 wrap-anywhere">
+            <h2 className="flex items-center gap-2 font-semibold group-hover:text-primary">
+              <Server size={15} className="shrink-0 text-primary" aria-hidden="true" />
+              {server.name}
+            </h2>
+            {subtitle && <p className="mt-1 font-mono text-xs text-muted">{subtitle}</p>}
+          </div>
+          <OnlineBadge status={server.status} />
+        </header>
+      </Link>
+      {incident && (
+        <Link href={`/incidents/${incident.id}`} className="relative mt-3 flex items-center gap-3 rounded-md bg-bg/50 px-3 py-2 hover:bg-bg">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <SeverityBadge severity={incident.severity} />
+              {server.open_incidents > 1 && <span>{server.open_incidents} incidents ouverts</span>}
+            </div>
+            <p className="mt-1.5 line-clamp-2 text-sm wrap-anywhere">{incident.message || "Voir le diagnostic"}</p>
+            <span className="sr-only">Diagnostic de {server.name}</span>
+          </div>
+          <ArrowUpRight className="shrink-0 text-primary" size={17} aria-hidden="true" />
+        </Link>
+      )}
+      <div className="mt-auto space-y-3 pt-5">
+        <Meter label="CPU" value={latest?.cpu_pct ?? null} icon={Cpu} />
+        <Meter label="RAM" value={latest?.ram_pct ?? null} icon={MemoryStick} />
+        <Meter label="Disque" value={latest?.disk_pct ?? null} icon={HardDrive} />
       </div>
-    </Link>
+      <p className="mt-4 text-xs text-muted">
+        {server.last_seen_at ? (
+          <>Dernier contact : <time dateTime={server.last_seen_at}>{formatRelative(server.last_seen_at)}</time></>
+        ) : "En attente de la première mesure"}
+      </p>
+    </article>
   );
 }

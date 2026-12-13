@@ -18,7 +18,7 @@ export function Sidebar({ openCount }: { openCount: number }) {
         <VigilMark size={26} className="shrink-0 text-primary" />
         <div className="leading-tight">
           <p className="font-semibold">Vigil</p>
-          <p className="font-mono text-[11px] text-muted">Monitoring</p>
+          <p className="font-mono text-[11px] text-muted">Supervision</p>
         </div>
       </div>
       <p className="px-5 pb-2 font-mono text-[11px] uppercase tracking-wider text-muted">
