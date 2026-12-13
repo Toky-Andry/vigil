@@ -97,6 +97,7 @@ jobs:
           VIGIL_WEB_ORIGIN: http://localhost:3000
           NODE_ENV: development
         run: |
+          npm run test:guards
           npm run test:auth
           npm run test:settings
           npm run test:workspaces

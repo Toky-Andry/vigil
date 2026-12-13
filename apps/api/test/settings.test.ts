@@ -24,7 +24,7 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
     const { runAlertCycle } = await import("../src/alerts/scheduler.js");
     const app = Fastify();
     try {
-      for (const name of ["001_init", "002_indexes", "003_alerts", "004_auth", "005_workspaces", "006_email_verification"]) {
+      for (const name of ["001_init", "002_indexes", "003_alerts", "004_auth", "005_workspaces", "006_email_verification", "013_metric_interval"]) {
         const sql = await readFile(new URL(`../../../infra/db/${name}.sql`, import.meta.url), "utf8");
         await pool.query(sql);
       }
@@ -80,6 +80,26 @@ test("Modifier une règle en session et l’appliquer au prochain cycle", async 
       assert.equal(incident.metric, "cpu_pct");
       assert.equal(incident.severity, "critical");
       assert.match(incident.message, /CPU > 65\.5 %.*20 s/);
+      await t.test("couverture réelle avec une cadence variable", async () => {
+        await pool.query("UPDATE alert_rules SET duration_s=60 WHERE id=$1", [cpu.id]);
+        for (const [cadence, ages, expected] of [
+          [20, [1, 21, 41], 1],
+          [20, [16, 36, 56], 1],
+          [10, [1, 2, 3, 4, 5, 6], 0],
+          [5, [1, 6, 11, 16, 21, 26], 0],
+          [10, [1, 11, 21, 31, 41], 1],
+        ] as const) {
+          await pool.query("DELETE FROM incidents WHERE server_id=$1", [server.id]);
+          await pool.query("DELETE FROM metrics WHERE server_id=$1", [server.id]);
+          await pool.query(
+            `INSERT INTO metrics (server_id, ts, cpu_pct, interval_s)
+             SELECT $1, now() - age_s * interval '1 second', 70, $2 FROM unnest($3::int[]) AS age_s`,
+            [server.id, cadence, ages],
+          );
+          await runAlertCycle();
+          assert.equal((await pool.query("SELECT id FROM incidents WHERE server_id=$1 AND metric='cpu_pct'", [server.id])).rowCount, expected);
+        }
+      });
     } finally {
       await app.close();
       await pool.end();

@@ -55,7 +55,9 @@ test("Créer un serveur, révoquer son agent et effacer son historique", async (
     assert.equal(initial.os, "Linux");
     const ingest = { method: "POST" as const, url: "/ingest", headers: { "x-api-key": api_key },
       payload: { cpu_pct: 61, ram_pct: 50, disk_pct: 30 } };
-    assert.equal((await app.inject(ingest)).statusCode, 202);
+    assert.equal((await app.inject({ ...ingest, payload: { ...ingest.payload, interval_s: 0 } })).statusCode, 400);
+    assert.equal((await app.inject({ ...ingest, payload: { ...ingest.payload, interval_s: 2.5 } })).statusCode, 202);
+    assert.equal((await pool.query("SELECT interval_s FROM metrics WHERE server_id=$1", [id])).rows[0].interval_s, 2.5);
     assert.equal((await summary())?.status, "online");
 
     const revoke = { method: "POST" as const, url: `/servers/${id}/revoke` };

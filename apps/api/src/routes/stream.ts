@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { corsOrigins } from "../config.js";
+import { trustedOrigin } from "../config.js";
 import { z } from "zod";
 import { subscribe, onMemberRemoved } from "../events/bus.js";
 import { canAccessWorkspace, findSession, onSessionRevoked, sessionKey } from "../auth.js";
@@ -8,7 +8,7 @@ import { canAccessWorkspace, findSession, onSessionRevoked, sessionKey } from ".
 export async function streamRoutes(app: FastifyInstance) {
   app.get("/ws", { websocket: true }, async (socket, req) => {
     const origin = req.headers.origin;
-    if (origin && !corsOrigins.includes(origin)) {
+    if (!trustedOrigin(origin)) {
       socket.close(1008, "origin not allowed");
       return;
     }

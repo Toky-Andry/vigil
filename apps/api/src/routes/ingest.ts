@@ -6,6 +6,7 @@ import { publish } from "../events/bus.js";
 import { checkRateLimit } from "../rate-limit.js";
 
 const Body = z.object({
+  interval_s: z.number().min(2).max(2_147_483.647).default(10),
   ts: z.coerce.date().optional(),
   cpu_pct: z.number().min(0).max(100),
   ram_pct: z.number().min(0).max(100),
@@ -68,13 +69,13 @@ export async function ingestRoutes(app: FastifyInstance) {
          WHERE id = $1 AND revoked_at IS NULL RETURNING id
        ), recorded AS (
          INSERT INTO metrics
-         (server_id, ts, cpu_pct, ram_pct, disk_pct, load1, net_rx_bps, net_tx_bps)
-         SELECT id, $2, $3, $4, $5, $6, $7, $8 FROM active
+         (server_id, ts, cpu_pct, ram_pct, disk_pct, load1, net_rx_bps, net_tx_bps, interval_s)
+         SELECT id, $2, $3, $4, $5, $6, $7, $8, $9 FROM active
          ON CONFLICT (server_id, ts) DO NOTHING
        )
        SELECT id FROM active`,
       [serverId, ts, m.cpu_pct, m.ram_pct, m.disk_pct,
-       m.load1 ?? null, m.net_rx_bps ?? null, m.net_tx_bps ?? null],
+       m.load1 ?? null, m.net_rx_bps ?? null, m.net_tx_bps ?? null, m.interval_s],
     );
     if (!accepted.rowCount) return reply.code(401).send({ error: "invalid_api_key" });
     publish({ type: "metric", server_id: serverId }, rows[0].workspace_id);

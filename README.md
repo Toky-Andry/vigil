@@ -35,31 +35,22 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
    Attendez que `vigil-db` soit `healthy`. Si votre base tourne déjà, ne relancez pas cette étape.
 
-3. Sur une base vide uniquement, appliquez les scripts SQL dans l'ordre :
+3. Installez les dépendances de l’API (`npm ci --prefix apps/api`). Sur une base vide ou déjà suivie par le migrateur, appliquez les migrations manquantes avant de démarrer la nouvelle API :
 
    ```powershell
    npm --prefix apps/api run db:migrate
    ```
 
-   Le migrateur applique les fichiers de `infra/db` dans l'ordre, enregistre chaque migration dans `schema_migrations` et refuse de les rejouer. Sur une base existante qui contient déjà les tables Vigil, marquez-les comme appliquées sans les rejouer :
+   La migration `013_metric_interval.sql` est nécessaire pour la collecte et les alertes. Les anciens agents restent compatibles (10 secondes par défaut). Les nouveaux envoient leur cadence `VIGIL_INTERVAL_S` (minimum 2 secondes, décimales acceptées). Restez sous 60 secondes pour éviter les alertes Heartbeat. Les seuils exigent 80 % de couverture : le premier point compte pour un intervalle, les suivants au plus pour leur intervalle et jamais plus que le temps écoulé depuis le point précédent.
+
+   **Ancienne base migrée manuellement uniquement :** arrêtez l’API, sauvegardez la base et vérifiez la dernière migration effectivement appliquée sans interruption. La commande de référence ci-dessous suppose que les scripts 001 à 012 inclus ont été vérifiés. Remplacez le nom par le bon fichier si nécessaire. Le migrateur enregistre cette déclaration dans `schema_migrations` sans contrôler le schéma ni exécuter ces scripts. En cas de doute, ne lancez pas la commande.
 
    ```powershell
-   npm --prefix apps/api run db:migrate -- --baseline
+   npm --prefix apps/api run db:migrate -- --baseline 012_rls.sql
+   npm --prefix apps/api run db:migrate
    ```
 
-   Ne les rejouez pas sur une base qui contient déjà les tables Vigil.
-
-   Pour passer d’une installation avec connexion (migration 004 déjà appliquée) aux espaces privés, arrêtez l’API, puis appliquez la migration suivante une seule fois avant de redémarrer :
-
-   ```powershell
-   Get-Content infra\db\005_workspaces.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-   ```
-
-   Le compte le plus ancien devient propriétaire des serveurs, de leur historique et des règles existantes. Les autres comptes disposent chacun d’un espace personnel. Si l’installation contient déjà des serveurs et qu’aucun compte n’existe, créez d’abord le propriétaire avec la commande de l’étape 6.
-
-   Si la migration 005 est déjà appliquée, passez à la migration 006 pour la confirmation par e-mail. Les comptes existants conservent leurs données et doivent confirmer une fois leur adresse. Pour Google ou GitHub, appliquez ensuite les migrations 007 et 008 dans cet ordre.
-
-   La migration 009 est nécessaire au démarrage de l’API. Sur une installation existante, appliquez-la avant de redémarrer l’API.
+   Avant de franchir la migration 005 sur une ancienne base contenant des serveurs, vérifiez que le compte le plus ancien est celui du propriétaire. Si aucun compte n’existe, créez-le d’abord avec la commande de l’étape 6.
 
 4. Installez les dépendances Node, dans chaque dossier :
 
@@ -178,13 +169,7 @@ Copiez la clé API affichée avant de cliquer sur **Terminé**. Sur la machine �
 
 Dans Google Cloud, configurez l’écran de consentement de Vigil dans **Google Auth Platform**. Créez ensuite un client OAuth de type **Application Web** et ajoutez `http://localhost:4000/api/v1/auth/google/callback` aux **URI de redirection autorisés**. Dans une configuration qui utilise une audience de test, ajoutez vos comptes de test si la console le demande. [Configuration Google Auth Platform](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid)
 
-Sur une base existante qui possède déjà la migration 006, appliquez les migrations 007 à 009 avant de redémarrer l’API. La migration 008 conserve les associations Google et les prépare à cohabiter avec GitHub.
-
-```powershell
-Get-Content .\infra\db\007_google_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-Get-Content .\infra\db\008_github_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-Get-Content .\infra\db\009_account_deletion.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-```
+Mettez la base à jour avec le migrateur (étape 3). La migration 008 conserve les associations Google et les prépare à cohabiter avec GitHub.
 
 Renseignez les variables suivantes dans `apps/api/.env`.
 
@@ -205,12 +190,7 @@ En production, utilisez un client OAuth distinct, l’origine HTTPS du site et l
 
 Dans GitHub, ouvrez **Settings → Developer settings → OAuth Apps → New OAuth App**. Pour un test local, donnez à l’application le nom **Vigil local**, indiquez `http://localhost:3000` comme **Homepage URL** et saisissez `http://localhost:4000/api/v1/auth/github/callback` dans **Authorization callback URL**. [Créer une application OAuth GitHub](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
 
-Si la migration 007 est déjà appliquée, arrêtez l’API et appliquez les migrations 008 et 009.
-
-```powershell
-Get-Content .\infra\db\008_github_auth.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-Get-Content .\infra\db\009_account_deletion.sql | docker exec -i vigil-db psql -v ON_ERROR_STOP=1 -U vigil -d vigil
-```
+Mettez la base à jour avec le migrateur (étape 3).
 
 Ajoutez ces variables à `apps/api/.env`, puis redémarrez l’API.
 

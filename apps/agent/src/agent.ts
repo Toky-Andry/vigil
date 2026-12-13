@@ -4,6 +4,12 @@ import si from "systeminformation";
 const API_URL = (process.env.VIGIL_API_URL ?? "http://127.0.0.1:4000").replace(/\/$/, "");
 const API_KEY = process.env.VIGIL_API_KEY;
 const INTERVAL_S = Math.max(2, Number(process.env.VIGIL_INTERVAL_S ?? 10));
+if (!Number.isFinite(INTERVAL_S) || INTERVAL_S * 1000 > 2_147_483_647) {
+  throw new Error("VIGIL_INTERVAL_S invalide");
+}
+if (INTERVAL_S >= 60) {
+  console.warn("Heartbeat signale une interruption après 60 secondes : réduisez VIGIL_INTERVAL_S.");
+}
 const DISK_MOUNT =
   process.env.VIGIL_DISK_MOUNT ?? (process.platform === "win32" ? "C:" : "/");
 
@@ -54,7 +60,7 @@ async function send(sample: Sample): Promise<void> {
   const res = await fetch(`${API_URL}/api/v1/ingest`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": API_KEY! },
-    body: JSON.stringify(sample),
+    body: JSON.stringify({ ...sample, interval_s: INTERVAL_S }),
     signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`);
@@ -64,6 +70,7 @@ let timer: NodeJS.Timeout | undefined;
 let stopping = false;
 
 async function tick() {
+  const started = performance.now();
   try {
     const sample = await collect();
     await send(sample);
@@ -73,7 +80,7 @@ async function tick() {
   } catch (err) {
     console.error(`${new Date().toISOString()} erreur: ${(err as Error).message}`);
   } finally {
-    if (!stopping) timer = setTimeout(tick, INTERVAL_S * 1000);
+    if (!stopping) timer = setTimeout(tick, Math.max(0, INTERVAL_S * 1000 - (performance.now() - started)));
   }
 }
 

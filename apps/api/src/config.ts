@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { allowsOrigin, validDatabaseUrl } from "./guards.js";
 
 const production = process.env.NODE_ENV === "production";
 
@@ -27,8 +28,7 @@ function validOAuthConfig(id?: string, secret?: string, redirect?: string) {
 
 const schema = z.object({
   DATABASE_URL: z.string().min(1).refine(
-    (value) => !production || /localhost|127\.0\.0\.1/.test(value)
-      || /[?&]sslmode=(require|verify-ca|verify-full)(&|$)/.test(value),
+    (value) => !production || validDatabaseUrl(value),
     "DATABASE_URL doit utiliser sslmode=require, verify-ca ou verify-full en production",
   ),
   PORT: z.coerce.number().int().default(4000),
@@ -64,3 +64,4 @@ const schema = z.object({
 
 export const config = schema.parse(process.env);
 export const corsOrigins = parseOrigins(config.CORS_ORIGINS);
+export const trustedOrigin = (origin: string | undefined) => allowsOrigin(origin, corsOrigins, production);

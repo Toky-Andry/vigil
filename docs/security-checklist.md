@@ -45,6 +45,7 @@ Sans domaine commun, testez la connexion dans Chrome, Firefox et Safari. Un éch
 - En-têtes de sécurité sur le site : CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP et CORP.
 - En-têtes de sécurité et `Cache-Control: no-store` sur l'API.
 - Contrôle de la configuration en production : origines HTTPS obligatoires, `DATABASE_URL` avec `sslmode` sécurisé.
+- En production, les écritures du site et le flux WebSocket exigent un en-tête `Origin` exactement présent dans `CORS_ORIGINS`. Vérifiez que le proxy le transmet. Les routes agent et Python utilisent leurs clés dédiées et ne sont pas concernées.
 - `trustProxy` activé derrière Render pour que les limites de débit utilisent l'adresse du client.
 - Limite de débit sur l'ingestion : 600 requêtes par minute et par adresse IP, 120 par minute et par serveur.
 - Taille maximale des messages WebSocket limitée à 1 Ko.

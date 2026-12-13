@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { SceneClock } from "./scene-clock";
 import { Grid, Line, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -60,11 +61,12 @@ export function ExperienceScene(props: SceneProps) {
   return (
     <>
       <Canvas
-        dpr={props.compact ? [1, 1] : [1, 1.6]}
+        dpr={props.compact ? 1 : [1, 1.3]}
         frameloop={props.visible === false ? "never" : "always"}
         camera={{ position: [8.6, 7.4, 10.6], fov: 38, near: 0.1, far: 60 }}
         gl={{ antialias: !props.compact, alpha: false, powerPreference: "high-performance" }}
       >
+        <SceneClock />
         <color attach="background" args={["#050810"]} />
         <fog attach="fog" args={["#050810", 14, 30]} />
         <ambientLight intensity={0.72} />

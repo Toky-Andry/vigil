@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, useRef } from "react";
 import { Canvas, useFrame, useLoader } from "@react-three/fiber";
+import { SceneClock } from "../experience/scene-clock";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 
@@ -323,15 +324,17 @@ function Stars() {
   );
 }
 
-export function GlobeScene() {
+export function GlobeScene({ active, light }: { active: boolean; light: boolean }) {
   return (
     <Canvas
-      dpr={[1, 1.6]}
+      frameloop={active ? "always" : "never"}
+      dpr={light ? 1 : [1, 1.3]}
       camera={{ position: [0, 0, 3.1], fov: 38 }}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      gl={{ antialias: !light, alpha: true, powerPreference: "default" }}
       style={{ pointerEvents: "none" }}
       onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
     >
+      <SceneClock />
       <ambientLight intensity={0.95} />
       <directionalLight position={[4, 2.2, 2.8]} intensity={2} color="#fff4e6" />
       <directionalLight position={[-4, -1.5, -2]} intensity={0.4} color="#1e40af" />

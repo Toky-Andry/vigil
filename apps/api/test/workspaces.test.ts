@@ -33,6 +33,7 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await pool.query("UPDATE alert_rules SET threshold=77 WHERE metric='cpu_pct'");
     await migrate("005_workspaces");
     await migrate("006_email_verification");
+    await migrate("013_metric_interval");
     await pool.query("UPDATE users SET email_verified_at=now() WHERE id=$1", [owner.id]);
 
     const deliveries = new Map<string, string>();

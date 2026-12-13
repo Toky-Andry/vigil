@@ -18,7 +18,7 @@ Lisez le [contrôle de sécurité](security-checklist.md) avant la mise en ligne
 2. Créez un projet `vigil` et une base `vigil`.
 3. Copiez la chaîne `DATABASE_URL` du pooler, avec `sslmode=require`.
 4. Désactivez **Data API** (`Project Settings → API → Data API`) ou appliquez la migration `infra/db/012_rls.sql`.
-5. Appliquez les migrations SQL de `infra/db` dans l'ordre avec `psql` ou l'éditeur SQL Supabase.
+5. Utilisez le migrateur de l’API comme indiqué dans le [guide de démarrage](../README.md). Sur une base neuve, laissez le démarrage de l’API appliquer les scripts dans l’ordre, y compris 012 et 013. Sur une base déjà migrée manuellement, confirmez le dernier script appliqué avant le démarrage automatique.
 
 ## Remarque sur Neon
 

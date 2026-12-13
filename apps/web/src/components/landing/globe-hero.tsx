@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import styles from "./landing.module.css";
+import { needsLightRendering, useSceneActive } from "./use-scene-active";
 
 const GlobeScene = dynamic(
   () => import("./globe-scene").then((module) => module.GlobeScene),
@@ -10,13 +11,14 @@ const GlobeScene = dynamic(
 );
 
 export function GlobeHero({ label }: { label: string }) {
-  const [mode, setMode] = useState<"pending" | "full" | "reduced">("pending");
+  const [mode, setMode] = useState<"pending" | "full" | "light" | "reduced">("pending");
   const globeRef = useRef<HTMLDivElement>(null);
+  const active = useSceneActive(globeRef);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const compact = window.matchMedia("(max-width: 820px), (pointer: coarse)");
-    const update = () => setMode(motion.matches || compact.matches ? "reduced" : "full");
+    const update = () => setMode(motion.matches || compact.matches ? "reduced" : needsLightRendering() ? "light" : "full");
     update();
     motion.addEventListener("change", update);
     compact.addEventListener("change", update);
@@ -36,6 +38,7 @@ export function GlobeHero({ label }: { label: string }) {
       return;
     }
 
+    if (!active || mode === "pending") return;
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -55,12 +58,12 @@ export function GlobeHero({ label }: { label: string }) {
       window.removeEventListener("resize", schedule);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [mode]);
+  }, [active, mode]);
 
   return (
     <div ref={globeRef} className={styles.globe} aria-hidden="true">
-      {mode === "full" ? (
-        <GlobeScene />
+      {mode === "full" || mode === "light" ? (
+        <GlobeScene active={active} light={mode === "light"} />
       ) : (
         <div className={styles.globeFallback}>
           <span />

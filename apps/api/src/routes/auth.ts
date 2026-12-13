@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { adminCredentials, hashPassword, createSession, destroySession, findSession, loginCredentials, sessionKey, verifyPassword } from "../auth.js";
-import { corsOrigins } from "../config.js";
+import { trustedOrigin } from "../config.js";
 import { pool } from "../db.js";
 import { confirmVerification, requestVerification, sendVerification, verificationInfo, type SendVerification } from "../email-verification.js";
 import { oauthRoutes } from "./oauth.js";
@@ -24,7 +24,7 @@ export async function authRoutes(
   const sendReset = options.sendPasswordReset ?? defaultSendPasswordReset;
   app.addHook("onRequest", async (req, reply) => {
     reply.header("cache-control", "no-store");
-    if (req.method === "POST" && req.headers.origin && !corsOrigins.includes(req.headers.origin)) {
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !trustedOrigin(req.headers.origin)) {
       return reply.code(403).send({ error: "origin_not_allowed" });
     }
   });

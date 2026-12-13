@@ -5,7 +5,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { pool } from "./db.js";
-import { corsOrigins } from "./config.js";
+import { trustedOrigin } from "./config.js";
 
 const scrypt = promisify(scryptCallback);
 const production = process.env.NODE_ENV === "production";
@@ -79,7 +79,7 @@ export async function findSession(key: string | null): Promise<Session | null> {
 
 export async function requireUser(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   reply.header("cache-control", "no-store");
-  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers.origin && !corsOrigins.includes(req.headers.origin)) {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !trustedOrigin(req.headers.origin)) {
     await reply.code(403).send({ error: "origin_not_allowed" });
     return;
   }

@@ -29,6 +29,7 @@ import {
 import { experienceCopy } from "@/lib/experience-copy";
 import { landingCopy, type Locale } from "@/lib/landing-copy";
 import styles from "./landing.module.css";
+import { needsLightRendering, useSceneActive } from "./use-scene-active";
 
 const PROTOCOL_URL =
   "https://github.com/Toky-Andry/vigil/blob/main/services/anomaly/README.md";
@@ -52,7 +53,7 @@ function useCompactScene() {
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 900px), (pointer: coarse)");
-    const update = () => setCompact(query.matches);
+    const update = () => setCompact(query.matches || needsLightRendering());
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
@@ -90,9 +91,11 @@ export function LandingExperience({ locale }: { locale: Locale }) {
   const [selectedId, setSelectedId] = useState(SCENARIO_SERVER_ID);
   const [focusNonce, setFocusNonce] = useState(0);
   const [tick, setTick] = useState(0);
-  const [visible, setVisible] = useState(false);
+  const remaining = useRef(DURATIONS[phase]);
+  const [mounted, setMounted] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const visible = useSceneActive(stageRef);
   const selected = serverById(selectedId) ?? DEMO_SERVERS[0];
   const metrics = metricFor(selected, phase);
   const status = statusFor(selected, phase);
@@ -111,7 +114,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setVisible(true);
+          setMounted(true);
           observer.disconnect();
         }
       },
@@ -122,13 +125,21 @@ export function LandingExperience({ locale }: { locale: Locale }) {
   }, []);
 
   useEffect(() => {
-    if (!playing || reduced) return;
+    remaining.current = DURATIONS[phase];
+  }, [phase, tick]);
+
+  useEffect(() => {
+    if (!playing || reduced || !visible) return;
+    const start = performance.now();
     const timer = window.setTimeout(() => {
       setPhase((current) => nextPhase(current));
       setTick((value) => value + 1);
-    }, DURATIONS[phase]);
-    return () => window.clearTimeout(timer);
-  }, [playing, phase, reduced]);
+    }, remaining.current);
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current = Math.max(0, remaining.current - (performance.now() - start));
+    };
+  }, [playing, phase, tick, reduced, visible]);
 
   useEffect(() => {
     if (reduced) setPlaying(false);
@@ -213,11 +224,11 @@ export function LandingExperience({ locale }: { locale: Locale }) {
             <div
               ref={stageRef}
               className={styles.cityStage}
-              data-visible={visible ? "true" : undefined}
+              data-visible={mounted ? "true" : undefined}
               aria-label={s.intro.title}
             >
               <div className={styles.cityCanvas}>
-                <ExperienceScene
+                {mounted ? <ExperienceScene
                   locale={locale}
                   phase={phase}
                   view={view}
@@ -229,8 +240,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
                   visible={visible}
                   compact={compact}
                   onSelect={selectServer}
-                />
-                {!visible && (
+                /> : (
                   <div className={styles.cityLoading}>
                     <span />
                   </div>

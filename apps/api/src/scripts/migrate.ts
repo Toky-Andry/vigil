@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { migrationFiles } from "./migration-files.js";
+import { validDatabaseUrl } from "../guards.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const MIGRATIONS_DIR = path.join(ROOT, "infra", "db");
@@ -12,11 +14,16 @@ function databaseUrl(): string {
     console.error("DATABASE_URL is required");
     process.exit(1);
   }
+  if (process.env.NODE_ENV === "production" && !validDatabaseUrl(url)) {
+    throw new Error("Configuration PostgreSQL de production invalide");
+  }
   return url;
 }
 
 async function main() {
-  const baseline = process.argv.includes("--baseline");
+  const args = process.argv.slice(2);
+  const baseline = args[0] === "--baseline";
+  const files = migrationFiles(fs.readdirSync(MIGRATIONS_DIR).filter(name => name.endsWith(".sql")).sort(), args);
   const client = new pg.Client({ connectionString: databaseUrl() });
   await client.connect();
 
@@ -27,11 +34,6 @@ async function main() {
         applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
     `);
-
-    const files = fs
-      .readdirSync(MIGRATIONS_DIR)
-      .filter((name) => name.endsWith(".sql"))
-      .sort();
 
     const applied = new Set<string>(
       (await client.query<{ filename: string }>("SELECT filename FROM schema_migrations")).rows.map(
