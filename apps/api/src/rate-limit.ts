@@ -1,4 +1,5 @@
-const buckets = new Map<string, number[]>();
+// Chaque durée conserve ses compteurs par ordre de dernière requête acceptée.
+const windows = new Map<number, Map<string, number[]>>();
 
 const MAX_BUCKETS = 10000;
 
@@ -9,8 +10,22 @@ export function checkRateLimit(
 ): { allowed: boolean; retryAfter: number } {
   const now = Date.now();
   const cutoff = now - windowMs;
-  const existing = buckets.get(key) ?? [];
-  const recent = existing.filter((timestamp) => timestamp > cutoff);
+  let buckets = windows.get(windowMs);
+  if (!buckets) {
+    buckets = new Map();
+    windows.set(windowMs, buckets);
+  }
+  let nextExpiryMs = 0;
+  for (const [id, timestamps] of buckets) {
+    nextExpiryMs = timestamps[timestamps.length - 1] - cutoff;
+    if (nextExpiryMs > 0) break;
+    buckets.delete(id);
+  }
+  const existing = buckets.get(key);
+  if (!existing && buckets.size >= MAX_BUCKETS) {
+    return { allowed: false, retryAfter: Math.ceil(nextExpiryMs / 1000) };
+  }
+  const recent = existing?.filter((timestamp) => timestamp > cutoff) ?? [];
 
   if (recent.length >= limit) {
     const oldest = recent[0];
@@ -20,19 +35,12 @@ export function checkRateLimit(
   }
 
   recent.push(now);
+  buckets.delete(key);
   buckets.set(key, recent);
-
-  if (buckets.size > MAX_BUCKETS) {
-    for (const [bucketKey, timestamps] of buckets) {
-      if (timestamps.every((timestamp) => timestamp <= cutoff)) {
-        buckets.delete(bucketKey);
-      }
-    }
-  }
 
   return { allowed: true, retryAfter: 0 };
 }
 
 export function resetRateLimits(): void {
-  buckets.clear();
+  windows.clear();
 }

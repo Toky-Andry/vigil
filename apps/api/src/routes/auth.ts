@@ -64,6 +64,10 @@ export async function authRoutes(
   });
 
   app.post("/auth/login", async (req, reply) => {
+    const ipLimit = checkRateLimit(`login-ip:${req.ip}`, 30, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      return reply.header("retry-after", String(ipLimit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     const body = loginCredentials.safeParse(req.body);
     const loginEmail = body.success ? body.data.email.toLowerCase() : "unknown";
     const loginLimit = checkRateLimit(`login:${loginEmail}:${req.ip}`, 5, 15 * 60 * 1000);
@@ -81,7 +85,28 @@ export async function authRoutes(
       return reply.code(401).send({ error: "invalid_credentials" });
     }
 
-    await createSession(user.id, reply);
+    // Le calcul scrypt se fait hors transaction. Revérifier ensuite le compte
+    // sous verrou pour sérialiser la création avec la réinitialisation.
+    const db = await pool.connect();
+    try {
+      await db.query("BEGIN");
+      const current = await db.query(
+        "SELECT 1 FROM users WHERE id = $1 AND password_hash = $2 FOR SHARE",
+        [user.id, user.password_hash],
+      );
+      if (!current.rowCount) {
+        await db.query("ROLLBACK");
+        return reply.code(401).send({ error: "invalid_credentials" });
+      }
+      await createSession(user.id, reply, db);
+      await db.query("COMMIT");
+    } catch (error) {
+      reply.removeHeader("set-cookie");
+      await db.query("ROLLBACK");
+      throw error;
+    } finally {
+      db.release();
+    }
     return { user: { id: user.id, email: user.email, emailVerified: user.emailVerified } };
   });
 
@@ -139,6 +164,10 @@ export async function authRoutes(
   });
 
   app.post("/auth/password/confirm", async (req, reply) => {
+    const limit = checkRateLimit(`password-confirm:${req.ip}`, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return reply.header("retry-after", String(limit.retryAfter)).code(429).send({ error: "rate_limited" });
+    }
     const body = z.object({
       token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
       password: z.string().min(12).max(256),

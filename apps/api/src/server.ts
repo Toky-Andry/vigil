@@ -23,12 +23,25 @@ const app = Fastify({
   trustProxy: production ? (_address: string, hop: number) => hop < 1 : false,
   logger: { serializers: { req: (req) => ({
     method: req.method,
-    url: req.url && /^\/api\/v1\/auth\/(google|github)\/callback\?/.test(req.url) ? req.url.split("?", 1)[0] : req.url,
+    url: req.url?.split("?", 1)[0],
     host: req.host,
     remoteAddress: req.ip,
     remotePort: req.socket?.remotePort,
   }) } },
   bodyLimit: 16 * 1024,
+});
+
+app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "not_found" }));
+
+app.setErrorHandler((error, req, reply) => {
+  const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
+  if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status < 500) {
+    return reply.code(status).send({ error: "invalid_request" });
+  }
+  // Les exceptions PostgreSQL et SMTP peuvent contenir des données privées.
+  req.log.error({ route: req.routeOptions.url, type: error instanceof Error ? error.name : "unknown" }, "Request failed");
+  reply.removeHeader("set-cookie");
+  return reply.code(500).send({ error: "internal_error" });
 });
 
 app.addHook("onSend", async (_req, reply, payload) => {

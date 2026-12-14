@@ -2,6 +2,14 @@
 
 Date : 9 décembre 2026. Périmètre : API Fastify, site Next.js, agent Node, service Python, migrations PostgreSQL, Docker et configuration Render/Vercel/Supabase.
 
+## Revue du 14 décembre 2026
+
+- La connexion par mot de passe vérifie à nouveau le hachage sous verrou PostgreSQL avant de créer une session. Une réinitialisation concurrente invalide ainsi les connexions fondées sur l’ancien mot de passe.
+- Sur 15 minutes, la connexion accepte 30 tentatives par IP et 5 par combinaison adresse e-mail et IP. La confirmation d’une réinitialisation accepte 10 tentatives par IP. Les requêtes réussies comptent également.
+- Chaque durée dispose de 10 000 compteurs en mémoire par instance. À saturation, les nouvelles clés reçoivent une réponse 429 avec `Retry-After`. Les compteurs actifs conservent leur expiration.
+- Les journaux de requêtes Fastify excluent la chaîne de requête. Les exceptions internes renvoient une erreur générique. Vérifier séparément les journaux des proxys et de l’hébergeur.
+- Le contrôle `npm audit --omit=dev` du site, de l’API et de l’agent n’a signalé aucune vulnérabilité connue. Ce contrôle ne couvre ni les dépendances Python ni les images Docker.
+
 ## Verdict
 
 Le socle est bon pour un petit projet : mots de passe hachés avec scrypt, jetons de session aléatoires et hachés, cookies `HttpOnly` et `Secure`, vérification d'e-mail, OAuth avec `state`, PKCE et `nonce`, validation Zod, requêtes SQL paramétrées, isolation par espace de travail, CORS avec liste d'origines et limite de corps de 16 Ko.
@@ -40,7 +48,6 @@ Sans domaine commun, testez la connexion dans Chrome, Firefox et Safari. Un éch
 
 ## Corrections appliquées
 
-- Audit npm : 0 vulnérabilité en production pour l'API et pour le site. Les 7 alertes modérées restantes du site viennent d'ESLint, un outil de développement non déployé.
 - Cookie de session `__Host-vigil_session`, `HttpOnly`, `Secure`, `SameSite=None` en production.
 - En-têtes de sécurité sur le site : CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP et CORP.
 - En-têtes de sécurité et `Cache-Control: no-store` sur l'API.
@@ -78,4 +85,4 @@ Sans domaine commun, testez la connexion dans Chrome, Firefox et Safari. Un éch
 - Pas de test de restauration de sauvegarde.
 - La CSP est active en production ; vérifiez l'interface dans un navigateur après le premier déploiement.
 - `npm audit` ne doit pas remplacer une mise à jour régulière des dépendances.
-- La migration `012_rls.sql` n'a pas été exécutée localement pendant ce contrôle, car la base Docker n'était pas démarrée. Elle sera appliquée par Render au démarrage ou par l'éditeur SQL Supabase.
+- Les 13 migrations, dont `012_rls.sql`, ont été exécutées le 14 décembre sur une base PostgreSQL 18 temporaire. Cette base locale ne reproduit pas les rôles Supabase. Vérifier leurs droits sur l’environnement cible avant publication.
