@@ -6,3 +6,8 @@
 [build.environment]
   NODE_VERSION = "24"
   VIGIL_PORTFOLIO = "true"
+
+# Le dépôt contient plusieurs applications. Activer explicitement l’adaptateur
+# pour que Netlify traite les routes Next.js avant de publier le site.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
