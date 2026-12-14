@@ -1,4 +1,23 @@
-# Mise en ligne gratuite sans carte bancaire
+# Déployer Vigil
+
+## Vitrine et démo sur Netlify
+
+Importez le dépôt GitHub `Toky-Andry/vigil` depuis Netlify et sélectionnez la branche `main`. Le fichier [netlify.toml](../netlify.toml) définit le répertoire de base `apps/web`, la commande `npm run build`, la sortie `.next` et Node.js 24. Le mode portfolio redirige les pages de compte et de supervision vers la démo. Aucune clé de serveur ni variable de base de données n’est nécessaire.
+
+Après publication, ouvrez `/`, `/en`, `/demo` et `/en/demo`. Vérifiez la redirection de `/login` et l’image de partage `/share`. Les métadonnées reprennent l’adresse fournie par Netlify. Pour choisir une autre adresse canonique, définissez `VIGIL_SITE_URL` avec l’origine HTTPS du site et relancez la compilation.
+
+Pour reproduire ce mode en local dans une nouvelle fenêtre PowerShell, après installation des dépendances, exécutez les commandes suivantes.
+
+```powershell
+$env:VIGIL_PORTFOLIO = "true"
+$env:VIGIL_SITE_URL = "http://localhost:3000"
+npm.cmd --prefix apps/web run build
+npm.cmd --prefix apps/web run start
+```
+
+Pour retrouver l’application complète, ouvrez une nouvelle fenêtre sans ces variables et relancez la compilation. Les sections suivantes concernent uniquement cette installation.
+
+## Application complète
 
 Cette approche utilise uniquement des offres gratuites sans carte :
 

@@ -23,6 +23,7 @@ type Props = {
   unit: string;
   domain: [number, number | "auto"];
   syncId?: string;
+  locale?: "fr" | "en";
 };
 
 const TOOLTIP_STYLE = {
@@ -32,9 +33,9 @@ const TOOLTIP_STYLE = {
   fontSize: 12,
 };
 
-export function TimeChart({ rows, series, range, unit, domain, syncId }: Props) {
+export function TimeChart({ rows, series, range, unit, domain, syncId, locale }: Props) {
   if (!rows.some(row => series.some(item => row[item.key] !== null))) {
-    return <p className="grid h-full place-items-center text-sm text-muted">Aucune mesure disponible</p>;
+    return <p className="grid h-full place-items-center text-sm text-muted">{locale === "en" ? "No measurements available" : "Aucune mesure disponible"}</p>;
   }
   const single = rows.length === 1;
   return (
@@ -59,7 +60,7 @@ export function TimeChart({ rows, series, range, unit, domain, syncId }: Props) 
           contentStyle={TOOLTIP_STYLE}
           isAnimationActive={false}
           cursor={{ stroke: "#adc6ff", strokeDasharray: "4 4" }}
-          labelFormatter={(t) => formatDateTime(Number(t))}
+          labelFormatter={(t) => formatDateTime(Number(t), locale)}
           formatter={(v) => (typeof v === "number" ? `${v.toFixed(1)} ${unit}` : "—")}
         />
         {series.map((s) => (

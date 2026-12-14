@@ -8,7 +8,7 @@ export function formatTick(t: number, range: RangeKey): string {
   return `${day} ${time}`;
 }
 
-export const formatDateTime = (t: number) => new Date(t).toLocaleString("fr-FR");
+export const formatDateTime = (t: number, locale = "fr") => new Date(t).toLocaleString(locale === "en" ? "en-GB" : "fr-FR");
 
 export const formatPct = (v: number | null) => (v === null ? "--" : `${v.toFixed(1)} %`);
 

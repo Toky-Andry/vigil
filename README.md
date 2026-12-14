@@ -15,7 +15,9 @@ npm --prefix apps/web ci
 npm --prefix apps/web run dev
 ```
 
-Ouvrez [la démo interactive](http://localhost:3000/demo). Déclenchez une surcharge CPU, observez les graphiques, puis rétablissez le service. Les mesures et les alertes sont simulées dans le navigateur. Ce parcours fonctionne sans API, base de données ni agent.
+Ouvrez la démo [en français](http://localhost:3000/demo) ou [en anglais](http://localhost:3000/en/demo). Choisissez un serveur, déclenchez une surcharge CPU, mémoire ou disque, puis consultez l’historique avant de rétablir le service. Les mesures et les alertes sont simulées dans le navigateur. Ce parcours fonctionne sans API, base de données ni agent.
+
+Pour [publier la vitrine seule](docs/deployment-no-card.md#vitrine-et-démo-sur-netlify), activez `VIGIL_PORTFOLIO=true` avant la compilation. La configuration Netlify fournie l’active automatiquement.
 
 ## Comment Vigil détecte un incident
 

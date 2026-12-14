@@ -215,7 +215,7 @@ const en: Copy = {
     accent: "before it lands.",
     subtitle:
       "Vigil monitors your servers and catches the drifts that static thresholds miss.",
-    primary: "Try the demo (FR)",
+    primary: "Try the demo",
     secondary: "See the experience",
     github: "GitHub",
     globeLabel: "8 regions · live traffic",

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const production = process.env.NODE_ENV === "production";
+const portfolio = process.env.VIGIL_PORTFOLIO === "true";
 
 function apiOrigin(): string {
   try {
@@ -24,7 +25,7 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   "media-src 'self'",
   "worker-src 'self' blob:",
-  `connect-src 'self' ${origin} ${websocketOrigin}`,
+  portfolio ? "connect-src 'self'" : `connect-src 'self' ${origin} ${websocketOrigin}`,
   "manifest-src 'self'",
   ...(origin.startsWith("https://") ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
@@ -48,7 +49,13 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async redirects() {
+    if (!portfolio) return [];
+    return [
+      "login", "register", "forgot-password", "reset-password", "verify-email", "invite",
+      "dashboard", "servers", "alerts", "incidents", "methods", "settings",
+    ].map(route => ({ source: `/${route}/:path*`, destination: "/demo", permanent: false }));
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

@@ -24,6 +24,8 @@ const protocol = repo + "/blob/main/services/anomaly/README.md";
 
 export function LandingPage({ locale }: { locale: Locale }) {
   const t = landingCopy[locale];
+  const portfolio = process.env.VIGIL_PORTFOLIO === "true";
+  const demo = locale === "fr" ? "/demo" : "/en/demo";
   const methodIcons = [Server, Activity, ScanEye];
   const stepIcons = [Server, Send, Activity, Layers];
 
@@ -65,12 +67,12 @@ export function LandingPage({ locale }: { locale: Locale }) {
                 EN
               </a>
             </div>
-            <Link href="/login" className={`${styles.login} inline-flex items-center gap-1.5`}>
+            {!portfolio && <Link href="/login" className={`${styles.login} inline-flex items-center gap-1.5`}>
               <LogIn size={13} aria-hidden="true" />
               {t.header.login}
-            </Link>
-            <Link href="/dashboard" className={styles.dashboard}>
-              {t.header.dashboard}
+            </Link>}
+            <Link href={portfolio ? demo : "/dashboard"} prefetch={false} className={styles.dashboard}>
+              {portfolio ? t.hero.primary : t.header.dashboard}
               <ArrowRight size={13} aria-hidden="true" />
             </Link>
           </div>
@@ -93,7 +95,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
               <p className={styles.heroSub}>{t.hero.subtitle}</p>
 
               <div className={styles.heroActions}>
-                <Link href="/demo" prefetch={false} className={styles.primary}>
+                <Link href={demo} prefetch={false} className={styles.primary}>
                   {t.hero.primary}
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
@@ -236,15 +238,17 @@ export function LandingPage({ locale }: { locale: Locale }) {
           <div className={styles.ctaGlow} aria-hidden="true" />
           <div className={`${styles.wrap} ${styles.ctaInner}`}>
             <h2>{t.cta.title}</h2>
-            <p>{t.cta.body}</p>
+            <p>{!portfolio ? t.cta.body : locale === "fr"
+              ? "Simulez une surcharge, comparez les mesures et suivez le retour à la normale."
+              : "Simulate an overload, compare metrics and follow the recovery."}</p>
             <div className={styles.heroActions}>
-              <Link href="/register" className={styles.primary}>
-                {t.cta.primary}
+              <Link href={portfolio ? demo : "/register"} prefetch={false} className={styles.primary}>
+                {portfolio ? t.hero.primary : t.cta.primary}
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
-              <Link href="/dashboard" className={styles.secondary}>
+              {portfolio ? <a href={repo} className={styles.secondary}>GitHub</a> : <Link href="/dashboard" className={styles.secondary}>
                 {t.cta.secondary}
-              </Link>
+              </Link>}
             </div>
           </div>
         </section>
