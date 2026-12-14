@@ -12,6 +12,8 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={`rounded px-3 py-1 font-mono text-xs ${
             o.value === value ? "bg-primary-strong text-bg" : "text-muted hover:text-text"

@@ -69,7 +69,7 @@ const fr: Copy = {
     accent: "avant qu’elle n’arrive.",
     subtitle:
       "Vigil supervise vos serveurs et détecte les dérives que les seuils fixes laissent passer.",
-    primary: "Entrer dans la supervision",
+    primary: "Essayer la démo",
     secondary: "Voir l’expérience",
     github: "GitHub",
     globeLabel: "8 régions · flux live",
@@ -215,7 +215,7 @@ const en: Copy = {
     accent: "before it lands.",
     subtitle:
       "Vigil monitors your servers and catches the drifts that static thresholds miss.",
-    primary: "Enter the dashboard",
+    primary: "Try the demo (FR)",
     secondary: "See the experience",
     github: "GitHub",
     globeLabel: "8 regions · live traffic",

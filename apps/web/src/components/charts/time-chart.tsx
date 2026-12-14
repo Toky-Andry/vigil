@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -21,6 +22,7 @@ type Props = {
   range: RangeKey;
   unit: string;
   domain: [number, number | "auto"];
+  syncId?: string;
 };
 
 const TOOLTIP_STYLE = {
@@ -30,23 +32,33 @@ const TOOLTIP_STYLE = {
   fontSize: 12,
 };
 
-export function TimeChart({ rows, series, range, unit, domain }: Props) {
+export function TimeChart({ rows, series, range, unit, domain, syncId }: Props) {
+  if (!rows.some(row => series.some(item => row[item.key] !== null))) {
+    return <p className="grid h-full place-items-center text-sm text-muted">Aucune mesure disponible</p>;
+  }
+  const single = rows.length === 1;
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <LineChart data={rows} syncId={syncId} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
         <CartesianGrid stroke="#424754" strokeDasharray="3 3" vertical={false} />
         <XAxis
           dataKey="t"
           type="number"
           scale="time"
-          domain={["dataMin", "dataMax"]}
+          domain={single ? [rows[0].t - 60000, rows[0].t + 60000] : ["dataMin", "dataMax"]}
+          ticks={single ? [rows[0].t] : undefined}
+          minTickGap={24}
+          tickLine={false}
+          axisLine={false}
           tickFormatter={(t: number) => formatTick(t, range)}
           stroke="#c2c6d6"
           fontSize={11}
         />
-        <YAxis domain={domain} stroke="#c2c6d6" fontSize={11} width={44} />
+        <YAxis domain={domain} stroke="#c2c6d6" fontSize={11} width={38} tickLine={false} axisLine={false} />
         <Tooltip
           contentStyle={TOOLTIP_STYLE}
+          isAnimationActive={false}
+          cursor={{ stroke: "#adc6ff", strokeDasharray: "4 4" }}
           labelFormatter={(t) => formatDateTime(Number(t))}
           formatter={(v) => (typeof v === "number" ? `${v.toFixed(1)} ${unit}` : "—")}
         />
@@ -57,10 +69,15 @@ export function TimeChart({ rows, series, range, unit, domain }: Props) {
             name={s.label}
             stroke={s.color}
             dot={false}
-            strokeWidth={1.5}
+            strokeWidth={2}
             isAnimationActive={false}
           />
         ))}
+        {series.map(({ key, color }) => rows.map((row, index) => {
+          const value = row[key];
+          if (value === null || rows[index - 1]?.[key] != null || rows[index + 1]?.[key] != null) return null;
+          return <ReferenceDot key={key + row.t} x={row.t} y={value} r={3} fill={color} stroke={color} />;
+        }))}
       </LineChart>
     </ResponsiveContainer>
   );

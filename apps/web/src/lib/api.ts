@@ -79,6 +79,7 @@ export type RangeKey = "1h" | "6h" | "24h" | "7d";
 
 export type MetricPoint = {
   ts: string;
+  interval_s?: number;
   cpu_pct: number | null;
   ram_pct: number | null;
   disk_pct: number | null;

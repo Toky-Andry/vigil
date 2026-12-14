@@ -8,6 +8,17 @@ Avant une mise en ligne, suivez le [contrôle de sécurité](docs/security-check
 
 Si Vigil tourne déjà, suivez le [parcours du premier serveur](#créer-un-compte-et-ajouter-son-premier-serveur) ou les étapes pour [inviter un collègue](#partager-un-espace).
 
+## Essayer la démo sans compte
+
+Avec Node.js et npm installés, lancez ces commandes depuis la racine du dépôt.
+
+```powershell
+npm.cmd --prefix apps/web ci
+npm.cmd --prefix apps/web run dev
+```
+
+Ouvrez [la démo interactive](http://localhost:3000/demo). Déclenchez une surcharge CPU, observez les graphiques, puis rétablissez le service. Les mesures et les alertes sont simulées dans le navigateur. Ce parcours fonctionne sans API, base de données ni agent.
+
 ## Prérequis
 
 - Windows avec PowerShell, Node.js 22.9 ou plus récent, et npm

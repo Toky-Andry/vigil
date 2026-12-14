@@ -93,7 +93,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
               <p className={styles.heroSub}>{t.hero.subtitle}</p>
 
               <div className={styles.heroActions}>
-                <Link href="/dashboard" className={styles.primary}>
+                <Link href="/demo" prefetch={false} className={styles.primary}>
                   {t.hero.primary}
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>

@@ -129,9 +129,10 @@ export async function serverRoutes(app: FastifyInstance) {
               avg(disk_pct)::float8    AS disk_pct,
               avg(load1)::float8       AS load1,
               avg(net_rx_bps)::float8  AS net_rx_bps,
-              avg(net_tx_bps)::float8  AS net_tx_bps
+              avg(net_tx_bps)::float8  AS net_tx_bps,
+              max(interval_s) AS interval_s
        FROM metrics
-       WHERE server_id = $1 AND ts >= now() - $2::interval
+       WHERE server_id = $1 AND ts BETWEEN now() - $2::interval AND now()
        GROUP BY 1
        ORDER BY 1`,
       [id, range.window, range.bucket],
