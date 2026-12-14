@@ -62,7 +62,8 @@ export function ExperienceScene(props: SceneProps) {
     <>
       <Canvas
         dpr={props.compact ? 1 : [1, 1.3]}
-        frameloop={props.visible === false ? "never" : "always"}
+        // Préparer la première image dès le montage, puis animer uniquement à l'écran.
+        frameloop={props.visible === false ? "demand" : "always"}
         camera={{ position: [8.6, 7.4, 10.6], fov: 38, near: 0.1, far: 60 }}
         gl={{ antialias: !props.compact, alpha: false, powerPreference: "high-performance" }}
       >
@@ -118,7 +119,9 @@ function useSceneLabel(labels: SceneLabels, id: string, anchor: RefObject<THREE.
     const x = (1 + position.x) * size.width / 2;
     const y = (1 - position.y) * size.height / 2;
     const scale = distanceFactor * camera.projectionMatrix.elements[5] / (2 * distance);
-    element.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) translate(-50%, -50%)`;
+    // Laisser le coin supérieur droit libre pour le panneau de télémétrie.
+    const alignLeftOfTower = id !== "core" && x > size.width * 0.6 && y < size.height * 0.4;
+    element.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) translate(${alignLeftOfTower ? "-100%" : "-50%"}, -50%)`;
     element.style.zIndex = String(Math.round(4 * (camera.far - distance) / (camera.far - camera.near)));
   });
 }

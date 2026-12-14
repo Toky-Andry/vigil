@@ -297,11 +297,22 @@
   position: relative;
   width: 100%;
   height: 100%;
-  transform: translateY(calc(var(--globe-progress, 0) * -14px))
-    scale(calc(1 + var(--globe-progress, 0) * 0.1));
   transform-origin: 55% 45%;
-  opacity: calc(1 - var(--globe-progress, 0) * 0.5);
-  will-change: transform, opacity;
+}
+@keyframes globeExit {
+  to {
+    transform: translateY(-14px) scale(1.1);
+    opacity: 0.5;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) and (width > 820px) and (pointer: fine) {
+    .globe {
+      animation: globeExit linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 80vh;
+    }
+  }
 }
 /* R3F insère un ou deux wrappers entre le conteneur et le canvas. */
 .globe > div {
@@ -1230,6 +1241,19 @@
   }
   .heroTitle {
     font-size: clamp(1.9rem, 9vw, 2.6rem);
+  }
+  .hero .heroActions {
+    display: grid;
+    grid-template-columns: 1fr 2.75rem;
+  }
+  .hero .primary {
+    grid-column: 1 / -1;
+  }
+  .hero .heroActions > a {
+    min-height: 2.75rem;
+  }
+  .hero .github {
+    width: 100%;
   }
   .heroStats {
     gap: 1.2rem;
