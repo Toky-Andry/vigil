@@ -1,23 +1,41 @@
-# Vigil
+# Vigil · Supervision de serveurs
 
-Vigil surveille des serveurs, collecte leurs métriques et signale les incidents avec des seuils fixes, EWMA et Isolation Forest.
+Quand le CPU sature, la mémoire monte-t-elle aussi ? Depuis quand ? Vigil réunit les courbes de charge, les alertes et l’historique des incidents pour aider une équipe à comprendre ce qui se passe sur ses serveurs.
 
-Le cahier des charges décrit le périmètre de Vigil, les critères de validation et le protocole d’évaluation. [Cahier des charges](docs/cahier-des-charges.md)
+[Essayer la démo](#essayer-la-démo-sans-compte) · [Installer Vigil](#prérequis) · [Voir les résultats](services/anomaly/README.md#rejouer-la-campagne-synthétique) · [Sécurité](docs/security-checklist.md)
 
-Avant une mise en ligne, suivez le [contrôle de sécurité](docs/security-checklist.md).
-
-Si Vigil tourne déjà, suivez le [parcours du premier serveur](#créer-un-compte-et-ajouter-son-premier-serveur) ou les étapes pour [inviter un collègue](#partager-un-espace).
+![Démo de Vigil pendant une surcharge simulée. Le CPU dépasse 90 % tandis que la mémoire reste stable.](docs/captures/demo-incident.jpg)
 
 ## Essayer la démo sans compte
 
-Avec Node.js et npm installés, lancez ces commandes depuis la racine du dépôt.
+Avec Node.js 22.9 ou plus récent et npm, lancez ces commandes depuis la racine du dépôt.
 
-```powershell
-npm.cmd --prefix apps/web ci
-npm.cmd --prefix apps/web run dev
+```sh
+npm --prefix apps/web ci
+npm --prefix apps/web run dev
 ```
 
 Ouvrez [la démo interactive](http://localhost:3000/demo). Déclenchez une surcharge CPU, observez les graphiques, puis rétablissez le service. Les mesures et les alertes sont simulées dans le navigateur. Ce parcours fonctionne sans API, base de données ni agent.
+
+## Comment Vigil détecte un incident
+
+Un seuil fixe signale une surcharge prolongée. La moyenne mobile exponentielle (EWMA) repère les écarts par rapport aux mesures récentes du serveur. Isolation Forest analyse plusieurs métriques ensemble. Un contrôle séparé, Heartbeat, signale les interruptions de collecte.
+
+Lors des [12 essais synthétiques documentés](services/anomaly/README.md#rejouer-la-campagne-synthétique), les trois méthodes ont chacune détecté les neuf surcharges. EWMA a réagi dès la première mesure injectée. Isolation Forest a ouvert 25 incidents, dont 21 associés aux essais. Heartbeat a repéré les trois interruptions de collecte. Ces résultats décrivent des charges simulées franches, avec une horloge simulée.
+
+## Architecture
+
+| Composant | Rôle |
+| --- | --- |
+| [Agent Node.js](apps/agent) | Collecte le CPU, la mémoire, le disque et le trafic réseau toutes les dix secondes par défaut. |
+| [API Fastify et TypeScript](apps/api) | Authentifie les agents et les utilisateurs, applique les règles et diffuse les événements par WebSocket. |
+| [PostgreSQL](infra/db) | Conserve les mesures, les incidents, les espaces de travail et leurs membres. |
+| [Service Python](services/anomaly) | Lit les mesures via l’API et lui transmet les anomalies détectées par EWMA et Isolation Forest. |
+| [Interface Next.js et React](apps/web) | Affiche les graphiques synchronisés avec Recharts et la ville 3D avec Three.js. |
+
+Le [cahier des charges](docs/cahier-des-charges.md) détaille les critères de validation. Avant une mise en ligne, suivez le [contrôle de sécurité](docs/security-checklist.md).
+
+Si Vigil tourne déjà, vous pouvez [ajouter un premier serveur](#créer-un-compte-et-ajouter-son-premier-serveur) ou [inviter un collègue](#partager-un-espace).
 
 ## Prérequis
 
@@ -27,7 +45,7 @@ Ouvrez [la démo interactive](http://localhost:3000/demo). Déclenchez une surch
 
 ## Premier démarrage
 
-Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'installation ci-dessous sont à faire une seule fois.
+Ouvrez PowerShell à la racine du dépôt. Les étapes d’installation ci-dessous sont à faire une seule fois.
 
 1. Préparez les fichiers locaux :
 
@@ -120,13 +138,14 @@ Ouvrez PowerShell à la racine du dépôt (`D:\dev\vigil`). Les étapes d'instal
 
 ## Démarrer Vigil
 
+Ouvrez chaque terminal à la racine du dépôt.
+
 Pour créer un compte ou tester une invitation, démarrez PostgreSQL, puis l’API et le site (terminaux 1 et 4 ci-dessous). Une fois la clé du premier serveur configurée, lancez l’agent dans le terminal 2 pour collecter les mesures. Le service Python du terminal 3 assure la détection adaptative.
 
 **Terminal 1 — API Node** (l'API lit `apps/api/.env`) :
 
 ```powershell
-cd D:\dev\vigil\apps\api
-npm run dev
+npm --prefix apps/api run dev
 ```
 
 Attendez `Server listening at http://127.0.0.1:4000`.
@@ -134,8 +153,7 @@ Attendez `Server listening at http://127.0.0.1:4000`.
 **Terminal 2 — agent** :
 
 ```powershell
-cd D:\dev\vigil\apps\agent
-npm run dev
+npm --prefix apps/agent run dev
 ```
 
 Les lignes `ok cpu=... ram=... disk=...` confirment l'envoi des mesures.
@@ -143,7 +161,6 @@ Les lignes `ok cpu=... ram=... disk=...` confirment l'envoi des mesures.
 **Terminal 3 — détection Python** :
 
 ```powershell
-cd D:\dev\vigil
 $env:VIGIL_API_URL = "http://127.0.0.1:4000"
 & .\services\anomaly\.venv\Scripts\python.exe .\services\anomaly\anomaly_service.py
 ```
@@ -153,12 +170,14 @@ En local, le service lit le jeton interne dans `apps/api/.env`. Une variable d�
 **Terminal 4 — site web** :
 
 ```powershell
-cd D:\dev\vigil\apps\web
-npm run dev
+npm --prefix apps/web run dev
 ```
 
 Ouvrez <http://localhost:3000>. Les pages Overview, Servers, Alerts, Incidents et Detection methods utilisent les données de l'API sur le port 4000.
-L’accueil public propose une démo de télémétrie simulée. Cliquez sur **Try the live demo**, choisissez un serveur et utilisez **Demo replay** pour rejouer sa courbe. Si vous avez déjà un compte, **Dashboard** ouvre votre tableau de bord après connexion. La session dure sept jours. Le bouton **Se déconnecter** en haut à droite la ferme pour tous les onglets qui la partagent. En production (`NODE_ENV=production`), servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
+
+Sur l’accueil, **Essayer la démo** ouvre le scénario de surcharge CPU et **Voir l’expérience** mène à la ville 3D. Les deux parcours utilisent des données simulées.
+
+**Tableau de bord** ouvre votre espace après connexion. La session dure sept jours. Le bouton **Se déconnecter** la ferme pour tous les onglets qui la partagent. En production, servez le site et l’API en HTTPS pour que le navigateur envoie le cookie de session.
 
 ## Créer un compte et ajouter son premier serveur
 
@@ -258,7 +277,6 @@ La commande `npm --prefix apps/api run test:workspaces` vérifie la migration, l
 Tests unitaires Python :
 
 ```powershell
-cd D:\dev\vigil
 & .\services\anomaly\.venv\Scripts\python.exe -m unittest discover -s services\anomaly
 ```
 
