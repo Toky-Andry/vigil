@@ -16,7 +16,7 @@
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .page :where(a, button):focus-visible {
@@ -220,7 +220,7 @@
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
-  font-size: clamp(1.45rem, 2.5vw, 2.1rem);
+  font-size: var(--text-2xl);
   font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.05em;
@@ -518,7 +518,7 @@
 }
 .detailPanel h2 {
   margin: 0.2rem 0 0.15rem;
-  font-size: 1.2rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
@@ -574,12 +574,12 @@
 .cpuNumber strong {
   display: block;
   color: white;
-  font: 600 2.15rem/1 var(--font-jetbrains), monospace;
+  font: 600 1.5rem/1 var(--font-jetbrains), monospace;
   letter-spacing: -0.06em;
 }
 .cpuNumber i {
   color: #64748b;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-style: normal;
   letter-spacing: 0;
 }
@@ -1010,7 +1010,7 @@
     padding: 0.75rem 0.8rem;
   }
   .introPanel h1 {
-    font-size: 1.3rem;
+    font-size: var(--text-lg);
   }
   .demoBadge {
     margin-top: 0.4rem;
@@ -1039,7 +1039,7 @@
     padding-top: 0.55rem;
   }
   .cpuNumber strong {
-    font-size: 1.65rem;
+    font-size: 1.25rem;
   }
   .spark {
     height: 42px;
@@ -1074,7 +1074,7 @@
     max-height: 30svh;
   }
   .introPanel h1 {
-    font-size: 1.15rem;
+    font-size: var(--text-lg);
   }
   .scenarioHead strong {
     font-size: 0.7rem;

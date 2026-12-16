@@ -5,16 +5,15 @@ import {
   BookOpen,
   Layers,
   LogIn,
-  Play,
   ScanEye,
   Send,
   Server,
 } from "lucide-react";
 import { VigilLogo } from "@/components/icons/vigil-logo";
-import { GitHubIcon } from "@/components/icons/brand-icons";
+import { MethodSignal } from "./method-signal";
 import { landingCopy, type Locale } from "@/lib/landing-copy";
 import { DocumentLang } from "./document-lang";
-import { GlobeHero } from "./globe-hero";
+import { FlightPreview, GlobeHero } from "./globe-hero";
 import { LandingExperience } from "./landing-experience";
 import styles from "./landing.module.css";
 
@@ -26,7 +25,9 @@ export function LandingPage({ locale }: { locale: Locale }) {
   const t = landingCopy[locale];
   const portfolio = process.env.VIGIL_PORTFOLIO === "true";
   const demo = locale === "fr" ? "/demo" : "/en/demo";
-  const methodIcons = [Server, Activity, ScanEye];
+  const resultIcons = [Layers, Activity, ScanEye, Server];
+  const seconds = t.results.rows.map(row => parseFloat(row[2].replace(",", ".")));
+  const scale = Math.ceil(Math.max(...seconds) / 100) * 100;
   const stepIcons = [Server, Send, Activity, Layers];
 
   return (
@@ -84,7 +85,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
           <div className={styles.heroGrid} aria-hidden="true" />
           <div className={styles.heroGlow} aria-hidden="true" />
           <div className={styles.heroGlobe}>
-            <GlobeHero label={t.hero.globeLabel} />
+            <GlobeHero locale={locale} />
           </div>
 
           <div className={`${styles.wrap} ${styles.heroInner}`}>
@@ -99,13 +100,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
                   {t.hero.primary}
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-                <a href="#experience" className={styles.secondary}>
-                  <Play size={13} aria-hidden="true" />
-                  {t.hero.secondary}
-                </a>
-                <a href={repo} className={styles.github} aria-label={t.hero.github}>
-                  <GitHubIcon size={15} />
-                </a>
+                <FlightPreview locale={locale} compact />
               </div>
 
               <ul className={styles.heroStats}>
@@ -122,34 +117,27 @@ export function LandingPage({ locale }: { locale: Locale }) {
 
         <LandingExperience locale={locale} />
 
-        <section id="methodes" className={styles.section}>
+        <section id="methodes" className={`${styles.section} ${styles.methods}`}>
           <div className={styles.wrap}>
             <div className={styles.sectionHead}>
               <p className={styles.eyebrow}>{t.methods.eyebrow}</p>
               <h2>{t.methods.title}</h2>
               <p>{t.methods.intro}</p>
             </div>
-            <div className={styles.cards}>
-              {t.methods.items.map((item, index) => {
-                const Icon = methodIcons[index];
-                return (
-                  <article
-                    className={`${styles.card} ${styles.methodCard}`}
-                    data-method={["static", "ewma", "iforest"][index]}
-                    key={item.name}
-                  >
-                    <div className={styles.methodTop}>
-                      <span className={styles.iconBox}>
-                        <Icon size={17} />
-                      </span>
-                      <small>{item.tag}</small>
-                    </div>
+            <div className={styles.methodList}>
+              {t.methods.items.map((item, index) => (
+                <article className={styles.methodRow} key={item.name}>
+                  <div>
+                    <small>0{index + 1} &nbsp; {item.tag}</small>
                     <h3>{item.name}</h3>
+                  </div>
+                  <div className={styles.methodInfo}>
                     <p>{item.body}</p>
                     <code>{item.signal}</code>
-                  </article>
-                );
-              })}
+                  </div>
+                  <MethodSignal index={index} locale={locale} />
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -194,34 +182,29 @@ export function LandingPage({ locale }: { locale: Locale }) {
             </div>
 
             <div className={styles.resultsPanel}>
-              <div className={styles.resultsTableWrap}>
-                <table className={styles.resultsTable}>
-                  <caption className="sr-only">{t.results.title}</caption>
-                  <thead>
-                    <tr>
-                      {t.results.columns.map((column) => (
-                        <th key={column} scope="col">
-                          {column}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {t.results.rows.map((row) => (
-                      <tr key={row[0]} data-highlight={row[0] === "EWMA" ? "true" : undefined}>
-                        {row.map((cell, index) =>
-                          index === 0 ? (
-                            <th key={cell} scope="row">
-                              {cell}
-                            </th>
-                          ) : (
-                            <td key={`${row[0]}-${index}`}>{cell}</td>
-                          ),
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className={styles.plotHeader} aria-hidden="true">
+                {[0, 2, 1, 3].map(i => <span key={i}>{t.results.columns[i]}</span>)}
+              </div>
+              <ul aria-label={t.results.title}>
+                {t.results.rows.map(([name, hits, delay, attributed], index) => {
+                  const Icon = resultIcons[index];
+                  return (
+                    <li className={styles.plotRow} key={name}>
+                      <strong><Icon size={18} aria-hidden="true" />{name}</strong>
+                      <div className={styles.duration}>
+                        <span className={styles.delayTrack} aria-hidden="true">
+                          <i style={{width: `${100 * seconds[index] / scale}%`}} />
+                        </span>
+                        <span><span className="sr-only">{t.results.columns[2]} </span>{delay}</span>
+                      </div>
+                      <div><small>{t.results.columns[1]} </small>{hits}</div>
+                      <div><small>{t.results.columns[3]} </small>{attributed}</div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className={styles.plotAxis} aria-hidden="true">
+                <span>{Array.from({length: 6}, (_, i) => <i key={i}>{i * scale / 5} s</i>)}</span>
               </div>
               <div className={styles.resultsFoot}>
                 <p>{t.results.footnote}</p>

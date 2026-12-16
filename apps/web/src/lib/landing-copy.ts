@@ -5,14 +5,10 @@ type Copy = {
   nav: { problem: string; demo: string; methods: string; results: string; docs: string; experience: string };
   header: { login: string; dashboard: string; register: string; language: string };
   hero: {
-    badge: string;
     title: string;
     accent: string;
     subtitle: string;
     primary: string;
-    secondary: string;
-    github: string;
-    globeLabel: string;
     stats: { value: string; label: string }[];
   };
   problem: {
@@ -64,15 +60,10 @@ const fr: Copy = {
     language: "Langue",
   },
   hero: {
-    badge: "EWMA · Isolation Forest · Heartbeat",
-    title: "Voyez la panne",
-    accent: "avant qu’elle n’arrive.",
-    subtitle:
-      "Vigil supervise vos serveurs et détecte les dérives que les seuils fixes laissent passer.",
+    title: "Repérez les signes",
+    accent: "avant la panne.",
+    subtitle: "Vigil suit le processeur, la mémoire et le disque pour détecter les dérives, même sous vos seuils d’alerte.",
     primary: "Essayer la démo",
-    secondary: "Voir l’expérience",
-    github: "GitHub",
-    globeLabel: "8 régions · flux live",
     stats: [
       { value: "10 s", label: "entre deux mesures" },
       { value: "3", label: "méthodes de détection" },
@@ -108,26 +99,25 @@ const fr: Copy = {
   },
   methods: {
     eyebrow: "Trois méthodes",
-    title: "Chacune répond à une question différente.",
-    intro:
-      "Vigil ne remplace pas une méthode par une autre : il les fait cohabiter sur le même flux de mesures.",
+    title: "Quand faut‑il donner l’alerte ?",
+    intro: "Sur les mêmes mesures, Vigil recherche une surcharge durable, une dérive progressive ou une combinaison inhabituelle.",
     items: [
       {
         name: "Seuils fixes",
-        tag: "La règle simple",
-        body: "Ouvre un incident quand toutes les mesures d’une fenêtre dépassent un seuil. Prévisible, mais aveugle aux dérives lentes et bavard sur les pics.",
+        tag: "Surcharge",
+        body: "Vigil ouvre un incident si chaque mesure du processeur dépasse 85 % pendant cinq minutes. Un pic isolé ne suffit pas.",
         signal: "cpu > 85 % · 300 s",
       },
       {
         name: "EWMA",
-        tag: "La dérive",
-        body: "Compare chaque mesure à une référence exponentielle et à sa variabilité récente. Détecte l’écart avant le seuil, sans apprendre de modèle.",
+        tag: "Dérive",
+        body: "Vigil compare chaque mesure à une moyenne qui privilégie les valeurs récentes. Un écart inhabituel peut déclencher une alerte avant le seuil fixe.",
         signal: "écart > max(12, 4σ)",
       },
       {
         name: "Isolation Forest",
-        tag: "Les combinaisons",
-        body: "Apprend les combinaisons CPU / RAM / disque / réseau normales et signale celles qui sortent du lot. Multivarié, il attrape ce qu’une règle par métrique ne voit pas.",
+        tag: "Anomalie multivariée",
+        body: "Le modèle apprend comment le processeur, la mémoire, le disque et le réseau évoluent ensemble. Il repère les combinaisons rares, même si chaque valeur semble normale.",
         signal: "6 dimensions · 150 arbres",
       },
     ],
@@ -165,7 +155,7 @@ const fr: Copy = {
   },
   results: {
     eyebrow: "Résultats",
-    title: "Mesuré, pas promis.",
+    title: "Combien de temps avant l’alerte ?",
     note: "Campagne synthétique · 12 essais · horloge contrôlée · 30 novembre 2026",
     columns: ["Méthode", "Détectés", "Délai moyen", "Attribués / observés"],
     rows: [
@@ -210,15 +200,10 @@ const en: Copy = {
     language: "Language",
   },
   hero: {
-    badge: "EWMA · Isolation Forest · Heartbeat",
-    title: "See the failure",
-    accent: "before it lands.",
-    subtitle:
-      "Vigil monitors your servers and catches the drifts that static thresholds miss.",
+    title: "Spot the signs",
+    accent: "before an outage.",
+    subtitle: "Vigil tracks CPU, memory and disk usage to flag unusual changes, even below your alert thresholds.",
     primary: "Try the demo",
-    secondary: "See the experience",
-    github: "GitHub",
-    globeLabel: "8 regions · live traffic",
     stats: [
       { value: "10 s", label: "between samples" },
       { value: "3", label: "detection methods" },
@@ -254,26 +239,25 @@ const en: Copy = {
   },
   methods: {
     eyebrow: "Three methods",
-    title: "Each answers a different question.",
-    intro:
-      "Vigil does not replace one method with another: it runs them side by side on the same stream.",
+    title: "What triggers an alert?",
+    intro: "Vigil checks the same measurements for sustained overload, gradual drift and unusual combinations.",
     items: [
       {
         name: "Static thresholds",
-        tag: "The simple rule",
-        body: "Opens an incident when every sample in a window crosses a threshold. Predictable, but blind to slow drifts and noisy on spikes.",
+        tag: "Overload",
+        body: "Vigil opens an incident if every CPU reading exceeds 85% for five minutes. A single spike won’t trigger it.",
         signal: "cpu > 85% · 300 s",
       },
       {
         name: "EWMA",
-        tag: "The drift",
-        body: "Compares each sample to an exponential baseline and its recent variability. Catches the gap before the threshold, with no model to train.",
+        tag: "Drift",
+        body: "Vigil compares each reading to an average that gives recent values more weight. An unusual gap can trigger an alert before a fixed threshold is reached.",
         signal: "gap > max(12, 4σ)",
       },
       {
         name: "Isolation Forest",
-        tag: "The combinations",
-        body: "Learns normal CPU / RAM / disk / network combinations and flags the outliers. Multivariate: it catches what per-metric rules cannot.",
+        tag: "Multivariate anomaly",
+        body: "The model learns how CPU, memory, disk and network usage vary together. It identifies unusual combinations even when individual readings look normal.",
         signal: "6 features · 150 trees",
       },
     ],
@@ -311,7 +295,7 @@ const en: Copy = {
   },
   results: {
     eyebrow: "Results",
-    title: "Measured, not promised.",
+    title: "How long until an alert?",
     note: "Synthetic campaign · 12 trials · controlled clock · 30 November 2026",
     columns: ["Method", "Detected", "Mean delay", "Attributed / observed"],
     rows: [

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ArrowRight, RotateCcw, Server, ChevronDown } from "lucide-react";
 import { MetricCharts } from "@/components/charts/metric-charts";
 import { servers, simulations } from "@/lib/demo-data";
+import { VisitButton } from "./experience/city-visit";
+import { regions } from "@/lib/regions";
 import type { Locale } from "@/lib/landing-copy";
 
 const colors = ["#67e8f9", "#ff8d98", "#4ae176"];
@@ -15,6 +17,7 @@ export function DemoScenario({ locale }: { locale: Locale }) {
   const server = servers[selected];
   const step = steps[selected];
   const points = simulations[selected][step];
+  const latest = points[points.length - 1];
   const labels = en ? ["Normal", "Critical", "Resolved"] : ["Normal", "Critique", "Résolu"];
   const actions = en ? ["Simulate overload", "Restore service", "Replay demo"]
     : ["Simuler une surcharge", "Rétablir le service", "Rejouer la démo"];
@@ -65,6 +68,8 @@ export function DemoScenario({ locale }: { locale: Locale }) {
             {server.label[en ? 1 : 0]} · {labels[step]}
           </h2>
           <p className="text-sm leading-6 text-muted">{details[step]}</p>
+          <VisitButton locale={locale} region={regions.find(r => r.name === ["Paris", "Londres", "Berlin"][selected])!} metrics={{server:server.name,
+            cpu:latest.cpu_pct!,ram:latest.ram_pct!,disk:latest.disk_pct!,critical:step===1}} />
         </div>
         <button type="button" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-bg hover:brightness-110"
           onClick={() => setSteps(prev => prev.map((value, i) => i === selected ? (value + 1) % 3 : value))}>

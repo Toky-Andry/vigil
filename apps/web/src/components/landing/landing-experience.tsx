@@ -30,6 +30,9 @@ import { experienceCopy } from "@/lib/experience-copy";
 import { landingCopy, type Locale } from "@/lib/landing-copy";
 import styles from "./landing.module.css";
 import { needsLightRendering, useSceneActive } from "./use-scene-active";
+import { FlightPreview } from "./globe-hero";
+import { VisitButton } from "../experience/city-visit";
+import { regions } from "@/lib/regions";
 
 const PROTOCOL_URL =
   "https://github.com/Toky-Andry/vigil/blob/main/services/anomaly/README.md";
@@ -206,6 +209,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
 
         <div className={styles.experienceGrid}>
           <div className={styles.problemColumn}>
+            <FlightPreview locale={locale} />
             {t.problem.items.map((item, index) => {
               const Icon = problemIcons[index] ?? TriangleAlert;
               return (
@@ -362,6 +366,8 @@ export function LandingExperience({ locale }: { locale: Locale }) {
               <b data-hot={metrics.ewma > 4}>+{metrics.ewma.toFixed(1)}σ</b>
             </div>
 
+            <VisitButton locale={locale} region={regions[DEMO_SERVERS.indexOf(selected)]}
+              metrics={{server:selected.name,cpu,ram:metrics.ram,disk:metrics.disk,critical:status==="critical"}} />
             <p className={styles.cityHint}>
               <span>{s.legend.hint}</span>
               <span>{s.footer.note}</span>

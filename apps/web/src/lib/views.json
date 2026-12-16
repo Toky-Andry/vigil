@@ -1,0 +1,211 @@
+{
+  "Francfort": [
+    {
+      "author": "Dr. Thomas Liptak",
+      "source": "https://commons.wikimedia.org/wiki/File:Frankfurt_am_Main,_Central_business_district_(2024).jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/fra.webp",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "author": "Dr. Thomas Liptak",
+      "source": "https://commons.wikimedia.org/wiki/File:Frankfurt_am_Main_-_H%C3%BChnermarkt_(Nord-_ud_Westseite).jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/fra-street.webp",
+      "width": 1920,
+      "height": 1280
+    }
+  ],
+  "New York": [
+    {
+      "author": "Dllu",
+      "source": "https://commons.wikimedia.org/wiki/File:View_of_Empire_State_Building_from_Rockefeller_Center_New_York_City_dllu_(cropped).jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/nyc.webp",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "author": "Terabass",
+      "source": "https://commons.wikimedia.org/wiki/File:New_york_times_square-terabass_(cropped).jpg",
+      "license": "CC BY-SA 3.0",
+      "link": "https://creativecommons.org/licenses/by-sa/3.0",
+      "file": "/views/nyc-street.webp",
+      "width": 1915,
+      "height": 1900
+    }
+  ],
+  "São Paulo": [
+    {
+      "author": "ProtoplasmaKid",
+      "source": "https://commons.wikimedia.org/wiki/File:Vista_a%C3%A9rea_de_la_Avenida_Paulista_de_S%C3%A3o_Paulo_02.jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/sao.webp",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "author": "Peteris2009",
+      "source": "https://commons.wikimedia.org/wiki/File:Rua_Oscar_Freire.jpg",
+      "license": "CC BY 2.0",
+      "link": "https://creativecommons.org/licenses/by/2.0",
+      "file": "/views/sao-street.webp",
+      "width": 907,
+      "height": 630
+    }
+  ],
+  "Sydney": [
+    {
+      "author": "Benh LIEU SONG (Flickr)",
+      "source": "https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_and_Harbour_Bridge_Dusk_(2)_2019-06-21.jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/syd.webp",
+      "width": 1920,
+      "height": 960
+    },
+    {
+      "author": "Bahnfrend",
+      "source": "https://commons.wikimedia.org/wiki/File:SLR_002,_George_Street,_2022_(02).jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/syd-street.webp",
+      "width": 1920,
+      "height": 1279
+    }
+  ],
+  "Singapour": [
+    {
+      "author": "Ray in Manila",
+      "source": "https://commons.wikimedia.org/wiki/File:Marina_Bay,_Financial_District_and_Singapore_River_(35622190292).jpg",
+      "license": "CC BY 2.0",
+      "link": "https://creativecommons.org/licenses/by/2.0",
+      "file": "/views/sin.webp",
+      "width": 1920,
+      "height": 507
+    },
+    {
+      "author": "kallerna",
+      "source": "https://commons.wikimedia.org/wiki/File:Satay_Street_Lau_Pa_Sat_Singapore.jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/sin-street.webp",
+      "width": 1920,
+      "height": 1280
+    }
+  ],
+  "Tokyo": [
+    {
+      "author": "Nryate",
+      "source": "https://commons.wikimedia.org/wiki/File:Tokyo_Skyline20210123.jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/tyo.webp",
+      "width": 2048,
+      "height": 1366
+    },
+    {
+      "author": "Benh LIEU SONG (Flickr)",
+      "source": "https://commons.wikimedia.org/wiki/File:Tokyo_Shibuya_Scramble_Crossing_2018-10-09.jpg",
+      "license": "CC BY-SA 2.0",
+      "link": "https://creativecommons.org/licenses/by-sa/2.0",
+      "file": "/views/tyo-street.webp",
+      "width": 1920,
+      "height": 1280
+    }
+  ],
+  "Mumbai": [
+    {
+      "author": "Gkmand127",
+      "source": "https://commons.wikimedia.org/wiki/File:Mumbaicityskyline.jpeg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/bom.webp",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "author": "A.Savin",
+      "source": "https://commons.wikimedia.org/wiki/File:Mumbai_03-2016_30_Gateway_of_India.jpg",
+      "license": "FAL",
+      "link": "http://artlibre.org/licence/lal/en",
+      "file": "/views/bom-street.webp",
+      "width": 1920,
+      "height": 1920
+    }
+  ],
+  "Paris": [
+    {
+      "author": "Yann Caradec from Paris, France",
+      "source": "https://commons.wikimedia.org/wiki/File:La_Tour_Eiffel_vue_de_la_Tour_Saint-Jacques,_Paris_ao%C3%BBt_2014_(2).jpg",
+      "license": "CC BY-SA 2.0",
+      "link": "https://creativecommons.org/licenses/by-sa/2.0",
+      "file": "/views/par.webp",
+      "width": 1920,
+      "height": 1200
+    },
+    {
+      "author": "Anyul Rivas from Los Teques, Venezuela",
+      "source": "https://commons.wikimedia.org/wiki/File:Rue_de_Rivoli_at_night,_Paris_August_2013.jpg",
+      "license": "CC BY 2.0",
+      "link": "https://creativecommons.org/licenses/by/2.0",
+      "file": "/views/par-street.webp",
+      "width": 1920,
+      "height": 1366
+    }
+  ],
+  "Londres": [
+    {
+      "author": "Ilya Grigorik",
+      "source": "https://commons.wikimedia.org/wiki/File:London_Skyline_(125508655).jpeg",
+      "license": "CC BY-SA 3.0",
+      "link": "https://creativecommons.org/licenses/by-sa/3.0",
+      "file": "/views/lon.webp",
+      "width": 2048,
+      "height": 1152
+    },
+    {
+      "author": "Jimmy Baikovicius",
+      "source": "https://commons.wikimedia.org/wiki/File:Open_Happiness_Piccadilly_Circus_Blue-Pink_Hour_120917-1126-jikatu.jpg",
+      "license": "CC BY-SA 2.0",
+      "link": "https://creativecommons.org/licenses/by-sa/2.0",
+      "file": "/views/lon-street.webp",
+      "width": 1920,
+      "height": 1275
+    }
+  ],
+  "Berlin": [
+    {
+      "author": "File:Museumsinsel Berlin Juli 2021 1 (cropped).jpg: Kasa Fue derivative work: Georgfotoart",
+      "source": "https://commons.wikimedia.org/wiki/File:Museumsinsel_Berlin_Juli_2021_1_(cropped)_b.jpg",
+      "license": "CC BY-SA 4.0",
+      "link": "https://creativecommons.org/licenses/by-sa/4.0",
+      "file": "/views/ber.webp",
+      "width": 1920,
+      "height": 1120
+    },
+    {
+      "author": "Thomas Wolf, www.foto-tw.de",
+      "source": "https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_morgens.jpg",
+      "license": "CC BY-SA 3.0",
+      "link": "https://creativecommons.org/licenses/by-sa/3.0",
+      "file": "/views/ber-street.webp",
+      "width": 1920,
+      "height": 1283
+    }
+  ],
+  "room": {
+    "author": "Hugovanmeijeren",
+    "source": "https://commons.wikimedia.org/wiki/File:Cern_datacenter.jpg",
+    "license": "CC BY-SA 3.0",
+    "link": "https://creativecommons.org/licenses/by-sa/3.0",
+    "file": "/views/room.webp",
+    "width": 1920,
+    "height": 1280
+  }
+}

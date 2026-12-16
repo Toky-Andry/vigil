@@ -9,16 +9,18 @@ export function useSceneActive(target: RefObject<HTMLElement | null>) {
     const node = target.current;
     if (!node) return;
     let inView = false;
-    const update = () => setActive(inView && !document.hidden);
+    const update = () => setActive(inView && !document.hidden && !document.querySelector("dialog[data-visit][open]"));
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       update();
     });
     observer.observe(node);
     document.addEventListener("visibilitychange", update);
+    document.addEventListener("vigil-visit", update);
     return () => {
       observer.disconnect();
       document.removeEventListener("visibilitychange", update);
+      document.removeEventListener("vigil-visit", update);
     };
   }, [target]);
 

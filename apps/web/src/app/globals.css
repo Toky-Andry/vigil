@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Compact headings keep the default sm body and mobile form inputs legible. */
+@theme {
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.25rem;
+  --text-3xl: 1.5rem;
+}
+
 @theme inline {
   --color-bg: #0f131d;
   --color-surface: #1c1f2a;

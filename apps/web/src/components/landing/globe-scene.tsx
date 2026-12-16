@@ -5,6 +5,7 @@ import { Canvas, useFrame, useLoader } from "@react-three/fiber";
 import { SceneClock } from "../experience/scene-clock";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
+import { regions, type Region } from "@/lib/regions";
 
 type Tone = "cyan" | "amber";
 
@@ -15,18 +16,16 @@ type City = {
   tone: Tone;
 };
 
-// Quelques points de présence : la position est la seule donnée "géographique"
-// de la scène, le reste (arcs, étoiles) est décoratif.
-const CITIES: City[] = [
-  { name: "Paris", lat: 48.86, lon: 2.35, tone: "cyan" },
-  { name: "Francfort", lat: 50.11, lon: 8.68, tone: "cyan" },
-  { name: "New York", lat: 40.71, lon: -74.0, tone: "cyan" },
-  { name: "São Paulo", lat: -23.55, lon: -46.63, tone: "amber" },
-  { name: "Tokyo", lat: 35.68, lon: 139.69, tone: "cyan" },
-  { name: "Singapour", lat: 1.35, lon: 103.82, tone: "cyan" },
-  { name: "Sydney", lat: -33.87, lon: 151.21, tone: "cyan" },
-  { name: "Mumbai", lat: 19.08, lon: 72.88, tone: "cyan" },
-];
+const CITIES: City[] = regions.map(region => ({
+  ...region, tone: region.name === "Francfort" ? "amber" : "cyan",
+}));
+
+type Navigation = {
+  target: Region;
+  diving: boolean;
+  reduced: boolean;
+  onEnter: (region: Region) => void;
+};
 
 const LINKS: [number, number][] = [
   [0, 2],
@@ -35,7 +34,7 @@ const LINKS: [number, number][] = [
   [1, 4],
   [4, 5],
   [5, 6],
-  [5, 7],
+  [5, 7], [8, 1], [9, 4],
   [2, 3],
 ];
 
@@ -237,22 +236,35 @@ function Arc({
   );
 }
 
-function Earth() {
+function Earth({ target, diving, reduced, onEnter }: Navigation) {
+  const frame = useRef<THREE.Group>(null);
   const globe = useRef<THREE.Group>(null);
   const cloudLayer = useRef<THREE.Mesh>(null);
   const { day, normal, specular, clouds, lights } = useEarthTextures();
   const glow = useGlowTexture();
 
   useFrame((_, delta) => {
-    if (globe.current) globe.current.rotation.y += delta * 0.03;
-    if (cloudLayer.current) cloudLayer.current.rotation.y += delta * 0.006;
+    if (!globe.current || !frame.current) return;
+    const factor = reduced ? 1 : 1 - Math.exp(-Math.min(.06, delta) * 5);
+    const yaw = -Math.PI/2 - THREE.MathUtils.degToRad(target.lon);
+    const diff = yaw - globe.current.rotation.y;
+    globe.current.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * factor;
+    frame.current.rotation.x += (THREE.MathUtils.degToRad(target.lat) - frame.current.rotation.x) * factor;
+    frame.current.position.z += ((diving ? 2.04 : 0) - frame.current.position.z) * factor;
+    if (cloudLayer.current && !reduced) cloudLayer.current.rotation.y += delta * 0.006;
   });
 
   return (
-    <group rotation={[0.14, 0, -0.18]}>
+    <group ref={frame} rotation={[0.22, 0, 0]}>
       {/* Départ centré sur l’Europe et l’Afrique, côté éclairé. */}
       <group ref={globe} rotation={[0, -1.9, 0]}>
-        <mesh>
+        <mesh onClick={(event) => {
+          if(event.delta > 6) return;
+          const local = event.object.worldToLocal(event.point.clone()).normalize();
+          const distance = (r: Region) => local.distanceToSquared(latLonToVector3(r.lat,r.lon,1));
+          const nearest = regions.reduce((a,b) => distance(a)<distance(b) ? a : b);
+          onEnter(distance(nearest)<.014 ? nearest : target);
+        }}>
           <sphereGeometry args={[1, 96, 96]} />
           <meshPhongMaterial
             map={day}
@@ -278,6 +290,13 @@ function Earth() {
           />
         </mesh>
 
+        <group position={latLonToVector3(target.lat,target.lon,1.02)}>
+          <mesh>
+            <sphereGeometry args={[.028,16,12]} />
+            <meshBasicMaterial color="#f8feff" />
+          </mesh>
+          <sprite scale={.23}><spriteMaterial map={glow} color="#24dfff" transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
+        </group>
         {CITIES.map((city) => (
           <CityMarker key={city.name} city={city} glow={glow} />
         ))}
@@ -324,14 +343,13 @@ function Stars() {
   );
 }
 
-export function GlobeScene({ active, light }: { active: boolean; light: boolean }) {
+export function GlobeScene({ active, light, ...navigation }: Navigation & { active: boolean; light: boolean }) {
   return (
     <Canvas
       frameloop={active ? "always" : "never"}
       dpr={light ? 1 : [1, 1.3]}
       camera={{ position: [0, 0, 3.1], fov: 38 }}
       gl={{ antialias: !light, alpha: true, powerPreference: "default" }}
-      style={{ pointerEvents: "none" }}
       onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
     >
       <SceneClock />
@@ -340,9 +358,9 @@ export function GlobeScene({ active, light }: { active: boolean; light: boolean 
       <directionalLight position={[-4, -1.5, -2]} intensity={0.4} color="#1e40af" />
       <Stars />
       <Suspense fallback={<EarthPlaceholder />}>
-        <Earth />
+        <Earth {...navigation} />
       </Suspense>
-      <Atmosphere />
+      {!navigation.diving && <Atmosphere />}
     </Canvas>
   );
 }
