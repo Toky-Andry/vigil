@@ -12,6 +12,8 @@ test("Brevo transmet le lien de confirmation par HTTPS et masque les erreurs du 
     VIGIL_MAIL_FROM: "sender@example.org",
   });
   const { sendVerification } = await import("../src/email-verification.js");
+  const { sendPasswordReset } = await import("../src/password-reset.js");
+  let expectedLink = "https://vigil.example/verify-email#confirm=fixture-token";
   const { testInbox } = await import("../src/mail.js");
   assert.deepEqual(testInbox, {});
   let status = 201;
@@ -23,11 +25,13 @@ test("Brevo transmet le lien de confirmation par HTTPS et masque les erreurs du 
     const body = JSON.parse(String(init.body));
     assert.equal(body.sender.email, "sender@example.org");
     assert.deepEqual(body.to, [{ email: "user@example.org" }]);
-    assert.ok(body.textContent.includes("https://vigil.example/verify-email#confirm=fixture-token"));
+    assert.ok(body.textContent.includes(expectedLink));
     return new Response("private provider response", { status });
   });
   const send = () => sendVerification("user@example.org", "fixture-token");
   await send();
+  expectedLink = "https://vigil.example/reset-password#token=fixture-reset";
+  await sendPasswordReset("user@example.org", "fixture-reset");
   status = 429;
-  await assert.rejects(send(), { message: "Brevo HTTP 429" });
+  await assert.rejects(sendPasswordReset("user@example.org", "fixture-reset"), { message: "Brevo HTTP 429" });
 });

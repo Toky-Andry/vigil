@@ -41,6 +41,25 @@ test("Révocation des sessions HTTP et des flux en direct", async (t) => {
     [email, await hashPassword(password)],
   );
 
+  await t.test("un lien expiré est refusé et un renvoi immédiat ne remplace pas le lien", async () => {
+    const request = () => app.inject({ method: "POST", url: "/auth/password/request", payload: { email } });
+    assert.equal((await request()).statusCode, 204);
+    const first = resetToken;
+    assert.ok(first);
+    assert.equal((await request()).statusCode, 204);
+    assert.equal(resetToken, first);
+    await pool.query(
+      "UPDATE password_resets SET created_at = now() - interval '31 minutes', expires_at = now() - interval '1 minute' WHERE user_id = $1",
+      [user.id],
+    );
+    const expired = await app.inject({
+      method: "POST", url: "/auth/password/confirm", payload: { token: first, password: randomUUID() },
+    });
+    assert.equal(expired.statusCode, 400);
+    assert.equal(expired.json().error, "reset_link_unavailable");
+    resetToken = "";
+  });
+
   for (const scenario of ["déconnexion", "expiration", "réinitialisation à usage unique"]) {
     await t.test(scenario, async () => {
       const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });

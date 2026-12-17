@@ -25,17 +25,21 @@ export default function ResetPasswordPage() {
     }
     setPending(true);
     setError(null);
-    const response = await fetch(`${API_URL}/api/v1/auth/password/confirm`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ token, password }),
-    });
-    setPending(false);
-    if (response.ok) {
-      router.replace("/login");
-    } else {
-      setError("Lien invalide ou expiré.");
+    try {
+      const response = await fetch(`${API_URL}/api/v1/auth/password/confirm`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ token, password }),
+      });
+      if (response.status === 204) router.replace("/login");
+      else if (response.status === 400) setError("Lien invalide, expiré ou déjà utilisé.");
+      else if (response.status === 429) setError("Trop de tentatives. Réessayez plus tard.");
+      else setError("Service indisponible. Réessayez dans quelques instants.");
+    } catch {
+      setError("Connexion interrompue. Vérifiez votre réseau et réessayez.");
+    } finally {
+      setPending(false);
     }
   }
 
@@ -51,7 +55,7 @@ export default function ResetPasswordPage() {
           <div className="relative">
             <input type={visible ? "text" : "password"} required minLength={12} maxLength={256} value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Nouveau mot de passe"
+              placeholder="Nouveau mot de passe" autoComplete="new-password" aria-label="Nouveau mot de passe"
               className="h-10 w-full rounded-md border border-[#2b3546] bg-[#0b0f19] px-3 pr-11 font-mono text-sm text-slate-100" />
             <button type="button" aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
               onClick={() => setVisible((value) => !value)}
@@ -61,7 +65,7 @@ export default function ResetPasswordPage() {
           </div>
           <input type={visible ? "text" : "password"} required minLength={12} maxLength={256} value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            placeholder="Confirmer le mot de passe"
+            placeholder="Confirmer le mot de passe" autoComplete="new-password" aria-label="Confirmer le mot de passe"
             className="h-10 w-full rounded-md border border-[#2b3546] bg-[#0b0f19] px-3 font-mono text-sm text-slate-100" />
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           <button type="submit" disabled={pending || !token}
@@ -69,6 +73,9 @@ export default function ResetPasswordPage() {
             {pending ? "En cours…" : "Réinitialiser"}
           </button>
         </form>
+        {(!token || error) && <Link href="/forgot-password" className="mt-4 block text-center text-sm text-blue-400 hover:underline">
+          Demander un nouveau lien
+        </Link>}
         <p className="mt-6 text-center text-xs text-slate-400">
           <Link href="/login" className="inline-flex items-center gap-1.5 font-semibold text-blue-400 hover:underline">
             <ArrowLeft size={13} aria-hidden="true" /> Retour à la connexion
