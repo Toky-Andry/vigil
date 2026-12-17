@@ -17,7 +17,7 @@ npm.cmd --prefix apps/web run start
 
 Pour retrouver l’application complète, ouvrez une nouvelle fenêtre sans ces variables et relancez la compilation. Les sections suivantes concernent uniquement cette installation.
 
-## Vitrine et démo sur Cloudflare Workers
+## Application et démo sur Cloudflare Workers
 
 Cloudflare Workers sert la vitrine avec son plan gratuit (fichiers statiques illimités, 500 builds par mois). Le projet utilise l’adaptateur `@opennextjs/cloudflare` (version 1.21.0, compatible avec Next.js 16.4.6). La configuration se trouve dans `apps/web/wrangler.jsonc` et `apps/web/open-next.config.ts`.
 
@@ -27,9 +27,9 @@ Cloudflare Workers sert la vitrine avec son plan gratuit (fichiers statiques ill
 
 Pour un déploiement automatique depuis GitHub : dans Cloudflare, ouvrez **Workers & Pages**, cliquez sur **Create**, puis **Import a repository**. Choisissez `Toky-Andry/vigil`, la branche `main`, le répertoire racine `apps/web`, la commande de build `npm run cf:build` et la commande de déploiement `npx wrangler deploy`.
 
-Le mode vitrine est activé par `VIGIL_PORTFOLIO=true` dans `apps/web/.env.production` (pour la compilation) et dans `wrangler.jsonc` (pour l’exécution). `apps/web/public/_headers` règle le cache long des fichiers statiques. Aucune clé ni base de données n’est nécessaire pour la vitrine.
+La commande `cf:build` désactive le mode vitrine pour Cloudflare et compile le client avec l’origine publique de Vigil. Le Worker `apps/web/worker.mjs` relaie `/health`, `/api/v1/*` et `/ws` vers Render. Le navigateur utilise une seule origine pour le site, les cookies de session et les WebSockets. Les secrets PostgreSQL et le jeton interne restent sur Render. La commande `npm run build` seule conserve la vitrine par défaut.
 
-Après publication, ouvrez `/`, `/en`, `/demo`, `/en/demo` et vérifiez que `/login` redirige vers `/demo`. Le plan gratuit limite le code dynamique à 10 ms de processeur par requête. La vitrine est prérendue et servie depuis le cache statique, mais vérifiez le site en ligne après le premier déploiement. L’adaptateur indique aussi que `cacheComponents` n’est pas encore entièrement pris en charge ; si une page échoue, utilisez Vercel en attendant une mise à jour de l’adaptateur.
+Après publication, ouvrez `/`, `/en`, `/demo`, `/en/demo` et `/login`. Vérifiez que `/health` renvoie `{"status":"ok"}`, que `/api/v1/auth/me` répond 401 sans session et que `/ws` refuse les connexions anonymes avec un statut HTTP 401 depuis une origine autorisée. En cas de changement de domaine, adaptez `build-cloudflare.mjs` et les origines Render avant de reconstruire le site.
 
 ## Application complète
 

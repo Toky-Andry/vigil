@@ -2,16 +2,21 @@ import type { FastifyInstance } from "fastify";
 import { trustedOrigin } from "../config.js";
 import { z } from "zod";
 import { subscribe, onMemberRemoved } from "../events/bus.js";
-import { canAccessWorkspace, findSession, onSessionRevoked, sessionKey } from "../auth.js";
+import { canAccessWorkspace, findSession, onSessionRevoked, requireUser, sessionKey } from "../auth.js";
 
 // Les navigateurs n'appliquent pas CORS aux WebSockets : on vérifie l'origine ici.
 export async function streamRoutes(app: FastifyInstance) {
-  app.get("/ws", { websocket: true }, async (socket, req) => {
-    const origin = req.headers.origin;
-    if (!trustedOrigin(origin)) {
-      socket.close(1008, "origin not allowed");
-      return;
-    }
+  app.get("/ws", {
+    websocket: true,
+    // Refuser la connexion HTTP avant la bascule WebSocket. Les proxys
+    // peuvent perdre une trame de fermeture envoyée juste après la bascule.
+    preValidation: async (req, reply) => {
+      if (!trustedOrigin(req.headers.origin)) {
+        return reply.code(403).send({ error: "origin_not_allowed" });
+      }
+      await requireUser(req, reply);
+    },
+  }, async (socket, req) => {
     const key = sessionKey(req);
     const close = () => socket.close(1008, "authentication required");
     if (!key) {

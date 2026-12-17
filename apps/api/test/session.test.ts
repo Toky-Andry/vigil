@@ -34,6 +34,8 @@ test("Révocation des sessions HTTP et des flux en direct", async (t) => {
   });
   await app.register(streamRoutes);
   await app.ready();
+  await assert.rejects(app.injectWS("/ws"), /Unexpected server response: 401/);
+  await assert.rejects(app.injectWS("/ws", { headers: { origin: "https://other.example" } }), /Unexpected server response: 403/);
   const { rows: [user] } = await pool.query(
     "INSERT INTO users (email, password_hash, email_verified_at) VALUES ($1, $2, now()) RETURNING id",
     [email, await hashPassword(password)],

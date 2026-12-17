@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import Fastify from "fastify";
@@ -76,9 +75,7 @@ test("Une confirmation lie l’adresse à la session avant de donner accès à V
   const pendingUser = (await get("/auth/me", member)).json().user;
   assert.equal(pendingUser.emailVerified, false);
   assert.deepEqual(pendingUser.verification, { expiresInSeconds: 1800, inboxUrl: "http://localhost:8025" });
-  const socket = await app.injectWS("/ws", { headers: member });
-  try { assert.equal((await once(socket, "close", { signal: AbortSignal.timeout(3000) }))[0], 1008); }
-  finally { socket.terminate(); }
+  await assert.rejects(app.injectWS("/ws", { headers: member }), /Unexpected server response: 403/);
   assert.equal(registered.json().verificationDelivery, "sent");
   const token = deliveries.get(email);
   assert.ok(token);

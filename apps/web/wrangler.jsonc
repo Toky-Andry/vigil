@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vigil-web",
-  "main": ".open-next/worker.js",
+  "main": "worker.mjs",
   "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -18,6 +18,6 @@
     "enabled": true,
   },
   "vars": {
-    "VIGIL_PORTFOLIO": "true",
+    "VIGIL_PORTFOLIO": "false",
   },
 }

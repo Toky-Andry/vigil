@@ -60,7 +60,9 @@ La migration active RLS sur toutes les tables et retire les droits des rôles `a
 
 Vérifiez ensuite qu'une requête REST avec la clé `anon` ne renvoie aucune ligne de `users`, `servers` ou `metrics`.
 
-### 2. Cookie entre deux domaines différents
+### 2. Sessions sur Cloudflare et connexions entre domaines
+
+Le Worker de Vigil relaie les requêtes HTTP de l’API et le flux WebSocket sur le domaine du site. Il transmet uniquement les cookies de session et de connexion OAuth de Vigil. Vérifier après chaque changement de domaine que le client appelle bien cette origine et que le WebSocket refuse les sessions anonymes avant ouverture.
 
 Si le site Cloudflare `https://vigil-web.oneclic.workers.dev` appelle directement une API sur `*.onrender.com`, le navigateur traite le cookie de session comme un cookie tiers.
 
