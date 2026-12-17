@@ -660,10 +660,11 @@ function Traffic({ compact, reduced }: { compact: boolean; reduced: boolean }) {
     if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
   }, [cars]);
 
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
   useFrame(({ clock }) => {
     if (!mesh.current) return;
     const time = reduced ? 0 : clock.elapsedTime;
-    const dummy = new THREE.Object3D();
 
     cars.forEach((car, index) => {
       if (car.kind === "ring") {

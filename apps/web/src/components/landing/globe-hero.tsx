@@ -79,7 +79,7 @@ export function GlobeHero({locale}: {locale: Locale}) {
           swipe.current=null;
         }}>
         {mode!=="pending" && <GlobeScene active={active} light={mode!=="full"} reduced={mode==="reduced"}
-          target={target} diving={diving} onEnter={enter} />}
+          target={target} diving={diving} locale={locale} onEnter={enter} />}
       </div>
       {!diving && <span className={styles.pin} aria-hidden="true">{target.city[locale]}</span>}
       <div className={styles.region}>

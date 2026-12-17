@@ -1,16 +1,18 @@
 "use client";
 
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useLoader } from "@react-three/fiber";
-import { SceneClock } from "../experience/scene-clock";
+import { FrameGate, SceneClock } from "../experience/scene-clock";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import { regions, type Region } from "@/lib/regions";
+import type { Locale } from "@/lib/landing-copy";
 
 type Tone = "cyan" | "amber";
 
 type City = {
   name: string;
+  city: Record<Locale, string>;
   lat: number;
   lon: number;
   tone: Tone;
@@ -24,6 +26,7 @@ type Navigation = {
   target: Region;
   diving: boolean;
   reduced: boolean;
+  locale: Locale;
   onEnter: (region: Region) => void;
 };
 
@@ -42,16 +45,16 @@ const CYAN = "#67e8f9";
 const AMBER = "#fbbf24";
 const ARC = "#7dd3fc";
 
+// Reduced 1024 px maps : the globe is shown at about 600 px, so the 2048 px
+// sources added 1.5 MB and extra GPU memory without a visible gain.
 const LIGHT_TEXTURES = [
   "/textures/earth_atmos_1024.webp",
   "/textures/earth_lights_1024.webp",
 ];
 
 const TEXTURES = [
-  "/textures/earth_atmos_2048.jpg",
-  "/textures/earth_lights_2048.png",
-  "/textures/earth_normal_2048.jpg",
-  "/textures/earth_specular_2048.jpg",
+  "/textures/earth_atmos_1024.webp",
+  "/textures/earth_lights_1024.webp",
   "/textures/earth_clouds_1024.png",
 ];
 
@@ -69,23 +72,22 @@ function useEarthTextures(light: boolean) {
   const loaded = useLoader(THREE.TextureLoader, light ? LIGHT_TEXTURES : TEXTURES) as THREE.Texture[];
 
   return useMemo(() => {
-    const [day, lights, normal = null, specular = null, clouds] = loaded;
+    const [day, lights, clouds = null] = loaded;
 
-    // Les cartes de couleur doivent être décodées en sRGB ; les cartes de
-    // relief et de spéculaire restent linéaires.
+    // Les cartes de couleur doivent être décodées en sRGB.
     day.colorSpace = THREE.SRGBColorSpace;
-    if (clouds) clouds.colorSpace = THREE.SRGBColorSpace;
     lights.colorSpace = THREE.SRGBColorSpace;
+    if (clouds) clouds.colorSpace = THREE.SRGBColorSpace;
     for (const texture of loaded) {
-      texture.anisotropy = light ? 1 : 8;
+      texture.anisotropy = light ? 1 : 4;
       texture.needsUpdate = true;
     }
 
-    return { day, normal, specular, clouds, lights };
+    return { day, lights, clouds };
   }, [loaded, light]);
 }
 
-function useStarField(count = 900) {
+function useStarField(count = 500) {
   return useMemo(() => {
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
@@ -117,10 +119,34 @@ function useGlowTexture() {
   }, []);
 }
 
+function useLabelTexture(text: string, active: boolean) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 112;
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.font = '600 56px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.shadowColor = "rgba(0, 6, 14, 0.95)";
+    context.shadowBlur = 14;
+    context.fillStyle = active ? "#ffffff" : "#a8ecff";
+    context.fillText(text.toUpperCase(), 256, 58);
+    const created = new THREE.CanvasTexture(canvas);
+    created.colorSpace = THREE.SRGBColorSpace;
+    return created;
+  }, [text, active]);
+
+  useEffect(() => () => texture?.dispose(), [texture]);
+  return texture;
+}
+
 function Atmosphere() {
   return (
     <mesh scale={1.055}>
-      <sphereGeometry args={[1, 64, 64]} />
+      <sphereGeometry args={[1, 48, 48]} />
       <shaderMaterial
         uniforms={{ glowColor: { value: new THREE.Color("#4aa8ff") } }}
         vertexShader={`
@@ -147,39 +173,83 @@ function Atmosphere() {
   );
 }
 
-function CityMarker({ city, glow }: { city: City; glow: THREE.Texture | null }) {
+function CityMarker({
+  city,
+  glow,
+  selected,
+  onHover,
+  onEnter,
+}: {
+  city: City;
+  glow: THREE.Texture | null;
+  selected: boolean;
+  onHover: (city: City | null) => void;
+  onEnter: (region: Region) => void;
+}) {
   const halo = useRef<THREE.Sprite>(null);
   const position = useMemo(
-    () => latLonToVector3(city.lat, city.lon, 1.012),
+    () => latLonToVector3(city.lat, city.lon, 1.014),
     [city.lat, city.lon],
   );
   const color = city.tone === "amber" ? AMBER : CYAN;
 
   useFrame(({ clock }) => {
-    if (!halo.current || city.tone !== "amber") return;
-    const pulse = 1 + Math.sin(clock.elapsedTime * 2.6) * 0.35;
-    halo.current.scale.setScalar(0.11 * pulse);
+    if (!halo.current || (!selected && city.tone !== "amber")) return;
+    const pulse = 1 + Math.sin(clock.elapsedTime * 2.6) * 0.3;
+    halo.current.scale.setScalar((selected ? 0.15 : 0.11) * pulse);
   });
 
   return (
     <group position={position}>
       <mesh>
-        <sphereGeometry args={[0.013, 12, 12]} />
-        <meshBasicMaterial color={color} />
+        <sphereGeometry args={[selected ? 0.018 : 0.013, 10, 10]} />
+        <meshBasicMaterial color={selected ? "#ffffff" : color} toneMapped={false} />
       </mesh>
       {glow && (
-        <sprite ref={halo} scale={city.tone === "amber" ? 0.11 : 0.07}>
+        <sprite ref={halo} scale={selected ? 0.15 : city.tone === "amber" ? 0.11 : 0.07}>
           <spriteMaterial
             map={glow}
             color={color}
             transparent
-            opacity={city.tone === "amber" ? 0.75 : 0.42}
+            opacity={selected ? 0.95 : city.tone === "amber" ? 0.75 : 0.42}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
         </sprite>
       )}
+      {/* Zone de clic large pour ouvrir directement la ville réelle. */}
+      <mesh
+        onPointerOver={(event) => {
+          event.stopPropagation();
+          onHover(city);
+        }}
+        onPointerOut={(event) => {
+          event.stopPropagation();
+          onHover(null);
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onEnter(regions.find(region => region.name === city.name)!);
+        }}
+      >
+        <sphereGeometry args={[0.06, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
     </group>
+  );
+}
+
+function CityLabel({ city, active, locale }: { city: City; active: boolean; locale: Locale }) {
+  const texture = useLabelTexture(city.city[locale], active);
+  const position = useMemo(
+    () => latLonToVector3(city.lat, city.lon, 1.07),
+    [city.lat, city.lon],
+  );
+  if (!texture) return null;
+  return (
+    <sprite position={position} scale={active ? [0.33, 0.072, 1] : [0.26, 0.057, 1]}>
+      <spriteMaterial map={texture} transparent opacity={active ? 1 : 0.9} depthWrite={false} />
+    </sprite>
   );
 }
 
@@ -206,7 +276,7 @@ function Arc({
     return new THREE.QuadraticBezierCurve3(start, middle, end);
   }, [from, to]);
 
-  const points = useMemo(() => curve.getPoints(48), [curve]);
+  const points = useMemo(() => curve.getPoints(32), [curve]);
   const dot = useRef<THREE.Sprite>(null);
 
   useFrame(({ clock }) => {
@@ -241,12 +311,13 @@ function Arc({
   );
 }
 
-function Earth({ target, diving, reduced, onEnter, light }: Navigation & { light: boolean }) {
+function Earth({ target, diving, reduced, locale, onEnter, light }: Navigation & { light: boolean }) {
   const frame = useRef<THREE.Group>(null);
   const globe = useRef<THREE.Group>(null);
   const cloudLayer = useRef<THREE.Mesh>(null);
-  const { day, normal, specular, clouds, lights } = useEarthTextures(light);
-  const segments = light ? 48 : 96;
+  const [hovered, setHovered] = useState<City | null>(null);
+  const { day, lights, clouds } = useEarthTextures(light);
+  const segments = light ? 40 : 64;
   const glow = useGlowTexture();
 
   useFrame((_, delta) => {
@@ -259,6 +330,8 @@ function Earth({ target, diving, reduced, onEnter, light }: Navigation & { light
     frame.current.position.z += ((diving ? 2.04 : 0) - frame.current.position.z) * factor;
     if (cloudLayer.current && !reduced) cloudLayer.current.rotation.y += delta * 0.006;
   });
+
+  const labels = CITIES.filter(city => city.name === target.name || city === hovered);
 
   return (
     <group ref={frame} rotation={[0.22, 0, 0]}>
@@ -274,23 +347,20 @@ function Earth({ target, diving, reduced, onEnter, light }: Navigation & { light
           <sphereGeometry args={[1, segments, segments]} />
           <meshPhongMaterial
             map={day}
-            normalMap={normal}
-            normalScale={[0.85, 0.85]}
-            specularMap={specular}
-            specular={new THREE.Color("#3b5670")}
-            shininess={18}
+            specular={new THREE.Color("#2b4257")}
+            shininess={12}
             emissiveMap={lights}
             emissive={new THREE.Color("#ffb36b")}
-            emissiveIntensity={0.9}
+            emissiveIntensity={0.95}
           />
         </mesh>
 
         {clouds && <mesh ref={cloudLayer} scale={1.004}>
-          <sphereGeometry args={[1, 96, 96]} />
+          <sphereGeometry args={[1, light ? 32 : 48, light ? 32 : 48]} />
           <meshPhongMaterial
             map={clouds}
             transparent
-            opacity={0.38}
+            opacity={0.34}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
@@ -304,7 +374,22 @@ function Earth({ target, diving, reduced, onEnter, light }: Navigation & { light
           <sprite scale={.23}><spriteMaterial map={glow} color="#24dfff" transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
         </group>
         {CITIES.map((city) => (
-          <CityMarker key={city.name} city={city} glow={glow} />
+          <CityMarker
+            key={city.name}
+            city={city}
+            glow={glow}
+            selected={city.name === target.name}
+            onHover={setHovered}
+            onEnter={onEnter}
+          />
+        ))}
+        {labels.map(city => (
+          <CityLabel
+            key={`label-${city.name}`}
+            city={city}
+            active={city.name === target.name}
+            locale={locale}
+          />
         ))}
 
         {LINKS.map(([from, to], index) => (
@@ -324,7 +409,7 @@ function Earth({ target, diving, reduced, onEnter, light }: Navigation & { light
 function EarthPlaceholder() {
   return (
     <mesh>
-      <sphereGeometry args={[1, 64, 64]} />
+      <sphereGeometry args={[1, 48, 48]} />
       <meshBasicMaterial color="#0a1c2e" />
     </mesh>
   );
@@ -352,15 +437,16 @@ function Stars() {
 export function GlobeScene({ active, light, ...navigation }: Navigation & { active: boolean; light: boolean }) {
   return (
     <Canvas
-      frameloop={active ? "always" : "never"}
-      dpr={light ? 1 : [1, 1.3]}
+      frameloop="demand"
+      dpr={light ? 1 : [1, 1.2]}
       camera={{ position: [0, 0, 3.1], fov: 38 }}
       gl={{ antialias: !light, alpha: true, powerPreference: "default" }}
       onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
     >
       <SceneClock />
-      <ambientLight intensity={0.95} />
-      <directionalLight position={[4, 2.2, 2.8]} intensity={2} color="#fff4e6" />
+      <FrameGate active={active} fps={30} />
+      <ambientLight intensity={1} />
+      <directionalLight position={[4, 2.2, 2.8]} intensity={2.1} color="#fff4e6" />
       <directionalLight position={[-4, -1.5, -2]} intensity={0.4} color="#1e40af" />
       <Stars />
       <Suspense fallback={<EarthPlaceholder />}>

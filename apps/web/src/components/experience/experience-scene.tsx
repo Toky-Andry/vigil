@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { SceneClock } from "./scene-clock";
+import { FrameGate, SceneClock } from "./scene-clock";
 import { Line, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -62,18 +62,22 @@ export function ExperienceScene(props: SceneProps) {
   return (
     <>
       <Canvas
-        dpr={props.compact ? 1 : [1, 1.35]}
+        dpr={props.compact ? 1 : [1, 1.2]}
         shadows={!props.compact}
-        // Préparer la première image dès le montage, puis animer uniquement à l'écran.
-        frameloop={props.visible === false ? "demand" : "always"}
+        // Rendu à la demande : 30 images/s à l'écran, aucune hors écran.
+        frameloop="demand"
         camera={{ position: [9.8, 6.9, 12.4], fov: 35, near: 0.1, far: 120 }}
         gl={{ antialias: !props.compact, alpha: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
+          // Les lumières sont fixes : une seule carte d'ombre suffit.
+          gl.shadowMap.autoUpdate = false;
+          gl.shadowMap.needsUpdate = true;
         }}
       >
         <SceneClock />
+        <FrameGate active={props.visible !== false} fps={30} />
         <color attach="background" args={["#07111f"]} />
         <fog attach="fog" args={["#0c2136", 18, 48]} />
         <ambientLight intensity={0.38} color="#a8c5e8" />
@@ -163,7 +167,12 @@ function City({
 }: SceneProps & { labels: SceneLabels; hoveredId: string | null; onHover: (id: string | null) => void }) {
   const windows = useWindowTexture();
   const glow = useGlowTexture();
+  const gl = useThree((state) => state.gl);
   const selected = DEMO_SERVERS.find((server) => server.id === selectedId) ?? DEMO_SERVERS[0];
+
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+  }, [gl, view]);
   const [focusX, focusZ] = scenePosition(selected);
   const focusTarget: [number, number, number] = overview
     ? [0, 1.6, 0]

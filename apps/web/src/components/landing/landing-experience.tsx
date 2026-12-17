@@ -366,7 +366,7 @@ export function LandingExperience({ locale }: { locale: Locale }) {
               <b data-hot={metrics.ewma > 4}>+{metrics.ewma.toFixed(1)}σ</b>
             </div>
 
-            <VisitButton locale={locale} region={regions[DEMO_SERVERS.indexOf(selected)]}
+            <VisitButton locale={locale} region={regions.find((region) => region.name === selected.city.fr) ?? regions[0]}
               metrics={{server:selected.name,cpu,ram:metrics.ram,disk:metrics.disk,critical:status==="critical"}} />
             <p className={styles.cityHint}>
               <span>{s.legend.hint}</span>

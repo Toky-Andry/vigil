@@ -13,7 +13,7 @@ export function useSceneActive(target: RefObject<HTMLElement | null>) {
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       update();
-    });
+    }, { threshold: 0.02 });
     observer.observe(node);
     document.addEventListener("visibilitychange", update);
     document.addEventListener("vigil-visit", update);

@@ -10,7 +10,19 @@ export type District = {
 
 // Each polygon uses local coordinates in metres, east along X and south along Z.
 // Batch all static surfaces together. UVs on walls measure metres from each corner.
-export function buildDistrict(data: District, city: string) {
+function seeded(seed: string) {
+  let state = 2166136261;
+  for (let i = 0; i < seed.length; i++) state = Math.imul(state ^ seed.charCodeAt(i), 16777619);
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let v = state;
+    v = Math.imul(v ^ (v >>> 15), v | 1);
+    v ^= v + Math.imul(v ^ (v >>> 7), v | 61);
+    return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function buildDistrict(data: District, city: string, night = 0) {
   const positions: number[] = [];
   const colors: number[] = [];
   const uvs: number[] = [];
@@ -198,6 +210,33 @@ export function buildDistrict(data: District, city: string) {
     }
   }
 
+  // Couronne urbaine procédurale autour de l'extrait OSM : elle prolonge la
+  // ville jusqu'à la brume et masque la coupure des tuiles.
+  const random = seeded(city);
+  const half = 935;
+  for (let gx = -1680; gx <= 1680; gx += 64) {
+    for (let gz = -1680; gz <= 1680; gz += 64) {
+      const edge = Math.max(Math.abs(gx), Math.abs(gz));
+      if (edge < half + 34 || edge > 1680) continue;
+      if (random() < 0.4) continue;
+      const x = gx + (random() - 0.5) * 24;
+      const z = gz + (random() - 0.5) * 24;
+      const w = 22 + random() * 26;
+      const d = 20 + random() * 24;
+      const h = 9 + random() * (edge > 1240 ? 40 : 26) + (random() > 0.92 ? 24 : 0);
+      const stone = paletteSet.stone[Math.floor(random() * paletteSet.stone.length)];
+      const glass = paletteSet.glass[Math.floor(random() * paletteSet.glass.length)];
+      const roof = paletteSet.roofs[Math.floor(random() * paletteSet.roofs.length)];
+      polygon(
+        [[x - w / 2, z - d / 2, x + w / 2, z - d / 2, x + w / 2, z + d / 2, x - w / 2, z + d / 2]],
+        h,
+        0,
+        h > 42 ? glass : stone,
+        roof,
+      );
+    }
+  }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
@@ -207,12 +246,14 @@ export function buildDistrict(data: District, city: string) {
 
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   material.onBeforeCompile = shader => {
+    shader.uniforms.uNight = { value: night };
     shader.vertexShader = "varying vec2 facade;\n" + shader.vertexShader.replace(
       "#include <begin_vertex>", "#include <begin_vertex>\n facade = uv;"
     );
-    shader.fragmentShader = "varying vec2 facade;\n" + shader.fragmentShader.replace(
+    shader.fragmentShader = "uniform float uNight;\nvarying vec2 facade;\n" + shader.fragmentShader.replace(
       "#include <color_fragment>", `
         #include <color_fragment>
+        float vigGlow = 0.;
         if (facade.y > 0.) {
           bool tower = vColor.b > vColor.r;
           vec2 cells = facade / (tower ? vec2(1.65, 3.8) : vec2(3.3, 3.25));
@@ -226,9 +267,13 @@ export function buildDistrict(data: District, city: string) {
           float frame = smoothstep(.01,.035,abs(fract(cells.x)-.5));
           windowColor += .13 * (1. - frame);
           windowColor *= .68 + .32 * fract(cells.y);
+          float litPick = step(1. - uNight * .55, variation);
+          vec3 litWindow = mix(vec3(1.,.63,.32), vec3(1.,.88,.68), fract(variation * 17.));
+          windowColor = mix(windowColor, litWindow * 1.12, litPick * uNight);
           if (variation > .946) windowColor = vec3(.97,.62,.29);
           float coverage = mix(pane.x*pane.y,tower ? .74 : .29,smoothstep(.25,.85,max(aa.x,aa.y)));
           diffuseColor.rgb = mix(diffuseColor.rgb,windowColor,coverage);
+          vigGlow = litPick * coverage * uNight * (.34 + .5 * fract(variation * 7.));
           float detail = 1. - smoothstep(.04,.18,aa.y);
           if (!tower) {
             float sill = smoothstep(.29,.31,edge.y)*(1.-smoothstep(.32,.36,edge.y));
@@ -237,11 +282,15 @@ export function buildDistrict(data: District, city: string) {
             if (facade.y < 3.15) {
               vec3 storefront = mix(vec3(.045,.085,.12),vec3(.25,.29,.31),fract(cells.y));
               diffuseColor.rgb = mix(storefront,diffuseColor.rgb,smoothstep(.39,.44,max(edge.x,edge.y)));
+              vigGlow += fract(cells.y) * coverage * uNight * .35;
             }
           }
           diffuseColor.rgb *= .63 + .37 * smoothstep(0.,20.,facade.y);
         }
       `
+    ).replace(
+      "#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\n        totalEmissiveRadiance += vec3(1., .72, .4) * vigGlow;"
     );
   };
   const mesh = new THREE.Mesh(geometry, material);
