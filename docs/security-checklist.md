@@ -1,5 +1,13 @@
 # Contrôle de sécurité avant mise en ligne
 
+## Vérification Supabase du 17 décembre 2026
+
+Les 14 migrations de Vigil ont été appliquées en une transaction sur le projet dédié. Les 14 fichiers figurent dans `public.schema_migrations`. Les 15 tables ont RLS activée. Les rôles `anon` et `authenticated` n’ont de droits sur aucune de ces tables et ne peuvent exécuter aucune des deux fonctions internes. La migration 014 fixe aussi le chemin de recherche de ces fonctions.
+
+Le conseiller de sécurité indique uniquement l’absence de politiques RLS sur les 15 tables. Ce choix réserve l’accès à l’API serveur. Un test SQL a vérifié la création de trois règles par utilisateur puis annulé les écritures. La connexion depuis Render et les parcours HTTP restent à tester.
+
+## Périmètre initial
+
 Date : 9 décembre 2026. Périmètre : API Fastify, site Next.js, agent Node, service Python, migrations PostgreSQL, Docker et configuration Render/Vercel/Supabase.
 
 ## Revue de l’API du 17 décembre 2026
@@ -31,7 +39,22 @@ Supabase expose le schéma `public` par son API REST. Si cette API reste active 
 Action obligatoire, au choix :
 
 - désactiver **Data API** dans Supabase : `Project Settings → API → Data API` ; ou
-- appliquer la migration `infra/db/012_rls.sql`.
+- appliquer toutes les migrations, dont `012_rls.sql` et `014_workspace_function_permissions.sql`.
+
+La migration 014 retire les droits directs d’exécution des rôles `anon` et `authenticated` sur les deux fonctions internes. Après les 14 migrations, cette requête doit renvoyer deux lignes avec 15 tables, 15 protégées et aucun droit indiqué (`0`, `false`, `false`) sur un projet dédié sans autres tables publiques.
+
+```sql
+SELECT r.role_name, count(*) AS tables,
+       count(*) FILTER (WHERE c.relrowsecurity) AS protegees,
+       count(*) FILTER (WHERE has_table_privilege(r.role_name, c.oid,
+         'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')) AS accessibles,
+       has_function_privilege(r.role_name, 'public.seed_workspace_rules(uuid)', 'EXECUTE') AS seed,
+       has_function_privilege(r.role_name, 'public.initialize_workspace()', 'EXECUTE') AS init
+FROM (VALUES ('anon'::name), ('authenticated'::name)) AS r(role_name)
+CROSS JOIN pg_class c
+WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+GROUP BY r.role_name;
+```
 
 La migration active RLS sur toutes les tables et retire les droits des rôles `anon` et `authenticated`. L'API Vigil se connecte avec le rôle propriétaire, qui contourne RLS. Ne connectez pas l'API avec un rôle non propriétaire sans ajouter des politiques RLS.
 

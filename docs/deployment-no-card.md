@@ -48,10 +48,10 @@ Lisez le [contrôle de sécurité](security-checklist.md) avant la mise en ligne
 ## 1. Base de données Supabase
 
 1. Créez un compte sur Supabase sans carte bancaire.
-2. Créez un projet `vigil` et une base `vigil`.
-3. Copiez la chaîne `DATABASE_URL` du pooler, avec `sslmode=require`.
-4. Désactivez **Data API** (`Project Settings → API → Data API`) ou appliquez la migration `infra/db/012_rls.sql`.
-5. Utilisez le migrateur de l’API comme indiqué dans le [guide de démarrage](../README.md). Sur une base neuve, laissez le démarrage de l’API appliquer les scripts dans l’ordre, y compris 012 et 013. Sur une base déjà migrée manuellement, confirmez le dernier script appliqué avant le démarrage automatique.
+2. Créez un projet dédié `vigil`. La migration 012 modifie les droits sur toutes les tables et séquences du schéma `public`. Ne l’appliquez pas dans un projet partagé.
+3. Conservez l’URL du pooler en mode session avec le nom de base fourni et `sslmode=require` dans le secret serveur `DATABASE_URL`. Ne la publiez jamais dans le frontend.
+4. Désactivez **Data API** si vous ne l’utilisez pas. Vigil se connecte directement à PostgreSQL.
+5. Utilisez le migrateur de l’API comme indiqué dans le [guide de démarrage](../README.md). Sur une base neuve, appliquez tous les scripts dans l’ordre, y compris 012 pour les tables et 014 pour les fonctions internes. Sur une base déjà migrée manuellement, confirmez le dernier script appliqué avant le démarrage automatique.
 
 ## Remarque sur Neon
 
