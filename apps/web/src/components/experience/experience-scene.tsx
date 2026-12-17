@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { SceneClock } from "./scene-clock";
-import { Grid, Line, OrbitControls, RoundedBox } from "@react-three/drei";
+import { Line, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import {
@@ -18,6 +18,7 @@ import {
   type ServerStatus,
 } from "@/lib/experience-data";
 import type { Locale } from "@/lib/landing-copy";
+import { CityEnvironment } from "./city-environment";
 import styles from "./experience.module.css";
 
 const STATUS_COLORS: Record<ServerStatus, string> = {
@@ -61,18 +62,38 @@ export function ExperienceScene(props: SceneProps) {
   return (
     <>
       <Canvas
-        dpr={props.compact ? 1 : [1, 1.3]}
+        dpr={props.compact ? 1 : [1, 1.35]}
+        shadows={!props.compact}
         // Préparer la première image dès le montage, puis animer uniquement à l'écran.
         frameloop={props.visible === false ? "demand" : "always"}
-        camera={{ position: [8.6, 7.4, 10.6], fov: 38, near: 0.1, far: 60 }}
+        camera={{ position: [9.8, 6.9, 12.4], fov: 35, near: 0.1, far: 120 }}
         gl={{ antialias: !props.compact, alpha: false, powerPreference: "high-performance" }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.05;
+        }}
       >
         <SceneClock />
-        <color attach="background" args={["#050810"]} />
-        <fog attach="fog" args={["#050810", 14, 30]} />
-        <ambientLight intensity={0.72} />
-        <directionalLight position={[7, 11, 5]} intensity={1.8} color="#dbeafe" />
-        <pointLight position={[0, 1.6, 0]} intensity={14} distance={8} decay={2} color="#38bdf8" />
+        <color attach="background" args={["#07111f"]} />
+        <fog attach="fog" args={["#0c2136", 18, 48]} />
+        <ambientLight intensity={0.38} color="#a8c5e8" />
+        <hemisphereLight args={["#8eb8e8", "#1a1410", 0.55]} />
+        <directionalLight
+          position={[-8, 10, 5]}
+          intensity={2.1}
+          color="#ffd0a0"
+          castShadow={!props.compact}
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
+          shadow-camera-left={-14}
+          shadow-camera-right={14}
+          shadow-camera-top={14}
+          shadow-camera-bottom={-14}
+          shadow-camera-far={50}
+          shadow-bias={-0.0004}
+        />
+        <directionalLight position={[7, 5, -6]} intensity={0.55} color="#5f9bff" />
+        <pointLight position={[0, 2.3, 0]} intensity={22} distance={10} decay={2} color="#38cfff" />
         <CameraFit />
         <Suspense fallback={null}>
           <City {...props} labels={labels} hoveredId={hoveredId} onHover={setHoveredId} />
@@ -134,6 +155,7 @@ function City({
   overview,
   overviewNonce,
   reduced,
+  compact = false,
   onSelect,
   labels,
   hoveredId,
@@ -144,26 +166,14 @@ function City({
   const selected = DEMO_SERVERS.find((server) => server.id === selectedId) ?? DEMO_SERVERS[0];
   const [focusX, focusZ] = scenePosition(selected);
   const focusTarget: [number, number, number] = overview
-    ? [0, 1.15, 0]
+    ? [0, 1.6, 0]
     : [focusX, 1.35, focusZ];
   const cameraNonce = overview ? overviewNonce : focusNonce;
 
   return (
     <>
       <CameraRig target={focusTarget} nonce={cameraNonce} reduced={reduced} />
-      <Ground />
-      <Grid
-        position={[0, 0.002, 0]}
-        cellSize={0.45}
-        cellThickness={0.5}
-        cellColor="#102b3d"
-        sectionSize={2.4}
-        sectionThickness={1}
-        sectionColor="#194b64"
-        fadeDistance={27}
-        fadeStrength={1.5}
-        infiniteGrid
-      />
+      <CityEnvironment compact={compact} reduced={reduced} />
 
       <Core reduced={reduced} labels={labels} />
 
@@ -205,20 +215,27 @@ function City({
 function useWindowTexture() {
   return useMemo(() => {
     const canvas = document.createElement("canvas");
-    canvas.width = 96;
-    canvas.height = 192;
+    canvas.width = 128;
+    canvas.height = 256;
     const context = canvas.getContext("2d");
     if (!context) return null;
 
-    context.fillStyle = "#000";
+    context.fillStyle = "#03070d";
     context.fillRect(0, 0, canvas.width, canvas.height);
 
-    for (let y = 6; y < 186; y += 12) {
-      for (let x = 6; x < 90; x += 14) {
+    for (let y = 5; y < 250; y += 12) {
+      for (let x = 5; x < 122; x += 10) {
         const lit = hash(x, y);
-        if (lit > 0.3) {
-          context.fillStyle = `rgba(255,255,255,${0.35 + lit * 0.55})`;
-          context.fillRect(x, y, 7, 4);
+        if (lit > 0.48) {
+          const warm = lit > 0.76;
+          const alpha = 0.42 + (lit % 0.45);
+          context.fillStyle = warm
+            ? `rgba(255,211,150,${alpha})`
+            : `rgba(168,226,255,${alpha})`;
+          context.fillRect(x, y, 6, 7);
+        } else {
+          context.fillStyle = "rgba(15,29,43,0.92)";
+          context.fillRect(x, y, 6, 7);
         }
       }
     }
@@ -263,37 +280,18 @@ function CameraFit() {
   useEffect(() => {
     const portrait = size.width / size.height < 0.9;
     if (camera instanceof THREE.PerspectiveCamera) {
-      camera.fov = portrait ? 44 : 38;
+      camera.fov = portrait ? 42 : 35;
       camera.position.set(
-        portrait ? 15.5 : 8.6,
-        portrait ? 12.5 : 7.4,
-        portrait ? 18.5 : 10.6,
+        portrait ? 17 : 9.8,
+        portrait ? 11.5 : 6.9,
+        portrait ? 20 : 12.4,
       );
-      camera.lookAt(0, 1.15, 0);
+      camera.lookAt(0, 1.6, 0);
       camera.updateProjectionMatrix();
     }
   }, [camera, size.width, size.height]);
 
   return null;
-}
-
-function Ground() {
-  return (
-    <group>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.04}>
-        <circleGeometry args={[10, 72]} />
-        <meshBasicMaterial color="#060b14" />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.03}>
-        <ringGeometry args={[5.02, 5.09, 96]} />
-        <meshBasicMaterial color="#1b6582" transparent opacity={0.45} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.028}>
-        <ringGeometry args={[6.9, 6.94, 96]} />
-        <meshBasicMaterial color="#14435a" transparent opacity={0.3} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
-  );
 }
 
 function Core({ reduced, labels }: { reduced: boolean; labels: SceneLabels }) {
@@ -316,38 +314,56 @@ function Core({ reduced, labels }: { reduced: boolean; labels: SceneLabels }) {
 
   return (
     <group>
-      <mesh position={[0, 0.12, 0]}>
-        <cylinderGeometry args={[1.2, 1.38, 0.24, 48]} />
+      <mesh position={[0, 0.11, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.28, 1.46, 0.22, 48]} />
         <meshStandardMaterial
-          color="#08111f"
-          metalness={0.8}
-          roughness={0.3}
+          color="#0b1522"
+          metalness={0.82}
+          roughness={0.28}
           emissive="#0b2b42"
           emissiveIntensity={0.35}
         />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.25, 0]}>
-        <ringGeometry args={[1.05, 1.14, 64]} />
-        <meshBasicMaterial color="#38bdf8" transparent opacity={0.65} side={THREE.DoubleSide} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.235, 0]}>
+        <ringGeometry args={[1.02, 1.12, 64]} />
+        <meshBasicMaterial color="#38d6ff" transparent opacity={0.72} side={THREE.DoubleSide} />
       </mesh>
-      <mesh ref={gem} position={[0, 1.02, 0]}>
-        <icosahedronGeometry args={[0.38, 1]} />
+      <mesh position={[0, 1.38, 0]} castShadow>
+        <cylinderGeometry args={[0.24, 0.48, 2.35, 8]} />
+        <meshStandardMaterial
+          color="#111e2f"
+          metalness={0.74}
+          roughness={0.26}
+          emissive="#0a3850"
+          emissiveIntensity={0.45}
+        />
+      </mesh>
+      <mesh position={[0, 1.38, 0]} scale={1.02}>
+        <cylinderGeometry args={[0.28, 0.53, 2.35, 8, 5, true]} />
+        <meshBasicMaterial color="#3ad7ff" wireframe transparent opacity={0.24} />
+      </mesh>
+      <mesh ref={gem} position={[0, 2.82, 0]}>
+        <icosahedronGeometry args={[0.3, 1]} />
         <meshStandardMaterial
           color="#0b2740"
           emissive="#22d3ee"
-          emissiveIntensity={1.5}
+          emissiveIntensity={2.2}
           wireframe
         />
       </mesh>
-      <mesh ref={ring} rotation={[Math.PI / 2, 0, 0]} position={[0, 1.02, 0]}>
-        <torusGeometry args={[0.63, 0.009, 8, 80]} />
-        <meshBasicMaterial color="#67e8f9" transparent opacity={0.7} />
+      <mesh position={[0, 2.82, 0]}>
+        <sphereGeometry args={[0.13, 16, 16]} />
+        <meshBasicMaterial color="#b7f6ff" toneMapped={false} />
       </mesh>
-      <mesh ref={ringTwo} rotation={[Math.PI / 2, 0, 0.8]} position={[0, 1.02, 0]}>
-        <torusGeometry args={[0.78, 0.006, 8, 80]} />
-        <meshBasicMaterial color="#818cf8" transparent opacity={0.4} />
+      <mesh ref={ring} rotation={[Math.PI / 2, 0, 0]} position={[0, 1.55, 0]}>
+        <torusGeometry args={[0.72, 0.011, 8, 80]} />
+        <meshBasicMaterial color="#67e8f9" transparent opacity={0.72} />
       </mesh>
-      <group ref={label} position={[0, 1.75, 0]} />
+      <mesh ref={ringTwo} rotation={[Math.PI / 2, 0, 0.8]} position={[0, 2.12, 0]}>
+        <torusGeometry args={[0.88, 0.008, 8, 80]} />
+        <meshBasicMaterial color="#818cf8" transparent opacity={0.44} />
+      </mesh>
+      <group ref={label} position={[0, 3.35, 0]} />
     </group>
   );
 }
@@ -391,12 +407,13 @@ function ServerTower({
       ? targetHeight
       : THREE.MathUtils.damp(currentHeight.current, targetHeight, 3.2, delta);
     currentHeight.current = height;
+    const top = height * 1.38;
     if (tower.current) {
-      tower.current.position.y = height / 2;
+      tower.current.position.y = 0;
       tower.current.scale.y = height;
     }
-    if (beacon.current) beacon.current.position.y = height + 0.12;
-    if (label.current) label.current.position.y = height + 0.58;
+    if (beacon.current) beacon.current.position.y = top;
+    if (label.current) label.current.position.y = top + 0.38;
   });
   useSceneLabel(labels, server.id, label, 9);
 
@@ -413,56 +430,69 @@ function ServerTower({
         onSelect(server.id);
       }}
     >
-      <mesh position={[0, 0.04, 0]}>
-        <cylinderGeometry args={[0.6, 0.68, 0.08, 32]} />
+      <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.62, 0.72, 0.1, 32]} />
         <meshStandardMaterial
-          color="#08111f"
-          metalness={0.6}
-          roughness={0.4}
+          color="#0b1522"
+          metalness={0.68}
+          roughness={0.36}
           emissive={color}
-          emissiveIntensity={0.08}
+          emissiveIntensity={0.1}
         />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.085, 0]}>
-        <ringGeometry args={[0.46, 0.52, 48]} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.105, 0]}>
+        <ringGeometry args={[0.47, 0.54, 48]} />
         <meshBasicMaterial
           color={color}
           transparent
-          opacity={selected ? 0.95 : hovered ? 0.75 : 0.4}
+          opacity={selected ? 0.95 : hovered ? 0.75 : 0.42}
           side={THREE.DoubleSide}
         />
       </mesh>
+      {glow && (
+        <sprite position={[0, 0.17, 0]} scale={selected ? 1.5 : 1.1}>
+          <spriteMaterial
+            map={glow}
+            color={color}
+            transparent
+            opacity={selected ? 0.45 : 0.22}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </sprite>
+      )}
 
       <group ref={tower}>
-        <RoundedBox args={[0.68, 1, 0.68]} radius={0.05} smoothness={3}>
+        <RoundedBox args={[0.58, 1, 0.58]} radius={0.04} smoothness={2} position={[0, 0.5, 0]} castShadow receiveShadow>
           <meshStandardMaterial
-            color="#0a1422"
-            metalness={0.7}
-            roughness={0.32}
-            emissive={color}
+            color="#111b29"
+            metalness={0.72}
+            roughness={0.3}
+            emissive="#ffffff"
             emissiveMap={windows}
-            emissiveIntensity={selected ? 1.9 : status === "healthy" ? 1.15 : 1.55}
+            emissiveIntensity={selected ? 1.85 : status === "healthy" ? 1.05 : 1.5}
           />
         </RoundedBox>
-      </group>
-
-      <group ref={beacon}>
-        <mesh>
-          <sphereGeometry args={[0.045, 12, 12]} />
+        <RoundedBox args={[0.46, 0.06, 0.46]} radius={0.02} smoothness={2} position={[0, 1.03, 0]}>
+          <meshStandardMaterial
+            color="#1b2635"
+            metalness={0.7}
+            roughness={0.3}
+            emissive={color}
+            emissiveIntensity={0.85}
+          />
+        </RoundedBox>
+        <mesh position={[0, 1.12, 0]}>
+          <cylinderGeometry args={[0.035, 0.065, 0.16, 8]} />
+          <meshStandardMaterial color="#273444" metalness={0.6} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, 1.29, 0]}>
+          <cylinderGeometry args={[0.012, 0.02, 0.18, 6]} />
           <meshBasicMaterial color={color} />
         </mesh>
-        {selected && (
-          <mesh rotation-x={-Math.PI / 2} position-y={-0.02}>
-            <ringGeometry args={[0.12, 0.14, 32]} />
-            <meshBasicMaterial color={color} transparent opacity={0.8} side={THREE.DoubleSide} />
-          </mesh>
-        )}
-      </group>
-
-      {status === "critical" && (
-        <group>
-          <mesh position={[0, 1.85, 0]}>
-            <cylinderGeometry args={[0.16, 0.16, 3.7, 16, 1, true]} />
+        {status === "critical" && (
+          <mesh position={[0, 0.67, 0]}>
+            <cylinderGeometry args={[0.16, 0.16, 1.34, 16, 1, true]} />
             <meshBasicMaterial
               color={color}
               transparent
@@ -472,22 +502,40 @@ function ServerTower({
               depthWrite={false}
             />
           </mesh>
-          <pointLight position={[0, 1.1, 0]} color={color} intensity={5} distance={3.5} decay={2} />
-          <AlertPulse color={color} reduced={reduced} />
-          {glow && (
-            <sprite position={[0, 1.2, 0]} scale={0.8}>
-              <spriteMaterial
-                map={glow}
-                color={color}
-                transparent
-                opacity={0.55}
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-              />
-            </sprite>
-          )}
-        </group>
-      )}
+        )}
+      </group>
+
+      <group ref={beacon}>
+        <mesh>
+          <sphereGeometry args={[0.045, 12, 12]} />
+          <meshBasicMaterial color={color} toneMapped={false} />
+        </mesh>
+        {selected && (
+          <mesh rotation-x={-Math.PI / 2} position-y={-0.02}>
+            <ringGeometry args={[0.12, 0.14, 32]} />
+            <meshBasicMaterial color={color} transparent opacity={0.8} side={THREE.DoubleSide} />
+          </mesh>
+        )}
+        {status === "critical" && (
+          <>
+            <pointLight color={color} intensity={6} distance={4} decay={2} />
+            {glow && (
+              <sprite scale={0.85}>
+                <spriteMaterial
+                  map={glow}
+                  color={color}
+                  transparent
+                  opacity={0.6}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                />
+              </sprite>
+            )}
+          </>
+        )}
+      </group>
+
+      {status === "critical" && <AlertPulse color={color} reduced={reduced} />}
 
       <group ref={label} />
     </group>
@@ -781,19 +829,19 @@ function CameraRig({
     // Vue globale : on garde la position de caméra initiale au-dessus de la ville.
     if (Math.hypot(x, z) < 0.5) {
       return new THREE.Vector3(
-        portrait ? 15.5 : 8.6,
-        portrait ? 12.5 : 7.4,
-        portrait ? 18.5 : 10.6,
+        portrait ? 17 : 9.8,
+        portrait ? 11.5 : 6.9,
+        portrait ? 20 : 12.4,
       );
     }
     const length = Math.hypot(x, z) || 1;
     const dx = x / length;
     const dz = z / length;
-    const offset = portrait ? 1.6 : 1;
+    const offset = portrait ? 1.7 : 1;
     return new THREE.Vector3(
-      x + (dx * 2.7 - dz * 1.8) * offset,
-      5.2 + target[1] * 0.25 + (portrait ? 2.4 : 0),
-      z + (dz * 2.7 + dx * 1.8) * offset,
+      x + (dx * 3.1 - dz * 2.0) * offset,
+      5.8 + target[1] * 0.22 + (portrait ? 2.8 : 0),
+      z + (dz * 3.1 + dx * 2.0) * offset,
     );
   }, [target, size.width, size.height]);
 
@@ -816,15 +864,15 @@ function CameraRig({
     <OrbitControls
       ref={controls}
       makeDefault
-      target={[0, 1.15, 0]}
+      target={[0, 1.6, 0]}
       enablePan={false}
       enableZoom={false}
       enableDamping
       dampingFactor={0.08}
-      minDistance={6.5}
-      maxDistance={19}
-      minPolarAngle={0.4}
-      maxPolarAngle={1.38}
+      minDistance={8}
+      maxDistance={24}
+      minPolarAngle={0.34}
+      maxPolarAngle={1.42}
     />
   );
 }

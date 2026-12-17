@@ -80,14 +80,14 @@ export function CityVisit({ locale, region, metrics, onExit, film }: Props) {
         if (e.key === "ArrowLeft") change(-1);
       }}>
       <div className={styles.scene}>
-        {watch ? <video className={styles.movie} controls playsInline muted autoPlay src="/flight.mp4" poster="/flight.jpg" onEnded={() => tour(0)} />
+        {watch ? <video className={styles.movie} controls playsInline muted autoPlay loop src="/flight.mp4" poster="/flight.jpg" />
           : model ? <CityModel city={district} level={level} reset={reset} en={en}
               enter={() => tour(level + 1)} fallback={() => setFailedCity(district)} />
           : <Skyline photo={photo} en={en} level={level} reset={reset} enter={() => tour(level === 2 ? 0 : level + 1)} />}
       </div>
       <div className={styles.top}>
         <div className={styles.position}>
-          <small>Vigil / {en ? "Simulated data" : "Données simulées"}</small>
+          <small>{watch ? (en ? "Higgsfield film · real city" : "Film Higgsfield · ville réelle") : `Vigil / ${en ? "Simulated data" : "Données simulées"}`}</small>
           {watch ? <h2>{en ? "Night flight" : "Survol nocturne"}</h2> :
             <div className={styles.nav}>
               <button onClick={() => change(-1)} aria-label={en ? "Previous city" : "Ville précédente"}><ChevronLeft /></button>

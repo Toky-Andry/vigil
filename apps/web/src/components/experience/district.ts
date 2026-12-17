@@ -84,18 +84,118 @@ export function buildDistrict(data: District, city: string) {
     if (width >= 10) strip(.085, .15, "#efe5c5");
   }
 
-  const stone = ["#ddc7a9", "#b4b3ae", "#e7ddc9", "#b59078", "#cbbaa0"];
-  const glass = ["#7695ae", "#9eb0bc", "#53738f", "#8997a1", "#b1bdc3"];
+  const palettes: Record<string, { stone: string[]; glass: string[]; roofs: string[] }> = {
+    par: {
+      stone: ["#e4d7c4", "#d9cbb7", "#cdbca5", "#eadfce", "#c7b6a0"],
+      glass: ["#7e9bb0", "#a7b8c4", "#5d768d", "#bac6cd"],
+      roofs: ["#6d7782", "#5d6772", "#7b848e"],
+    },
+    nyc: {
+      stone: ["#b9b2a6", "#958e86", "#c8beaf", "#7c746c", "#a79c8d"],
+      glass: ["#607a90", "#8ea5b8", "#4c6378", "#a9b9c5"],
+      roofs: ["#565f68", "#484f57", "#6a727a"],
+    },
+    lon: {
+      stone: ["#c8bfb0", "#a9a59e", "#d8cfbe", "#938b80"],
+      glass: ["#648097", "#92a8b8", "#4f687c", "#aabac4"],
+      roofs: ["#58626c", "#4c545d", "#6d757d"],
+    },
+    ber: {
+      stone: ["#c9c0b2", "#a8a59f", "#d9d0c0", "#928d85"],
+      glass: ["#6b869b", "#9bb0be", "#557086", "#b3c1ca"],
+      roofs: ["#59616a", "#4e555d", "#6c737b"],
+    },
+    fra: {
+      stone: ["#c5c0b8", "#a5a5a3", "#d5d0c7", "#8e8e8c"],
+      glass: ["#66859d", "#97afc1", "#4f6e88", "#afc0cb"],
+      roofs: ["#555e67", "#474f57", "#687078"],
+    },
+    tyo: {
+      stone: ["#d3d0ca", "#b7b5b1", "#e0ddd6", "#9d9b98"],
+      glass: ["#648198", "#91acbf", "#4b677f", "#a9bcc9"],
+      roofs: ["#5d656d", "#4f565d", "#70777e"],
+    },
+    sin: {
+      stone: ["#d1cfc6", "#b8b6ad", "#dfdbd0", "#a4a29b"],
+      glass: ["#5b8da0", "#88b8c4", "#447386", "#a7cbd2"],
+      roofs: ["#4f5b62", "#424d54", "#647078"],
+    },
+    syd: {
+      stone: ["#d8c8ad", "#c4b394", "#e6d8be", "#af9d7e"],
+      glass: ["#5f8197", "#8da9ba", "#48697f", "#a6bac5"],
+      roofs: ["#60666a", "#52585c", "#747a7e"],
+    },
+    sao: {
+      stone: ["#d0c3b2", "#b9aa99", "#dfd2c0", "#a59685"],
+      glass: ["#658299", "#93aebe", "#4e6a80", "#adbec7"],
+      roofs: ["#5c6164", "#4e5356", "#707579"],
+    },
+    bom: {
+      stone: ["#d6c2a7", "#bfa88a", "#e3d2b8", "#aa9276"],
+      glass: ["#668095", "#91a8b8", "#4f687d", "#abbac4"],
+      roofs: ["#625f58", "#544f48", "#756f66"],
+    },
+  };
+  const fallback = {
+    stone: ["#ddc7a9", "#b4b3ae", "#e7ddc9", "#b59078", "#cbbaa0"],
+    glass: ["#7695ae", "#9eb0bc", "#53738f", "#8997a1", "#b1bdc3"],
+    roofs: ["#aaa69e", "#848991", "#717b87"],
+  };
+  const paletteSet = palettes[city] ?? fallback;
+  const dense = city === "par" || city === "nyc" || city === "lon" || city === "fra";
+
   for (const [height, base, rings] of data.buildings) {
-    const [x, z] = rings[0];
+    const outer = rings[0];
+    const [x, z] = outer;
     const seed = Math.abs(x * 31 + z * 17);
     // OpenMapTiles defaults to five metres when the source has no height.
-    const top = height === 5 && !base ? (city === "par" ? 16 : 7) + seed % 12 : height;
+    const fallbackHeight = (dense ? 18 : 11) + (seed % 16);
+    const top = height === 5 && !base ? fallbackHeight : height;
     if (top <= base) continue;
     const tall = top > 45;
-    const palette = tall ? glass : stone;
-    const roof = city === "par" ? "#717b87" : seed % 2 ? "#aaa69e" : "#848991";
-    polygon(rings, top, base, palette[seed % palette.length], roof);
+    const facade = (tall ? paletteSet.glass : paletteSet.stone)[seed % 5];
+    const roof = paletteSet.roofs[seed % paletteSet.roofs.length];
+    polygon(rings, top, base, facade, roof);
+
+    // Couronnes et antennes pour casser la ligne des toits plats.
+    if (top > 24 && outer.length >= 8) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, sumX = 0, sumZ = 0;
+      const vertices = outer.length / 2;
+      for (let i = 0; i < outer.length; i += 2) {
+        minX = Math.min(minX, outer[i]);
+        maxX = Math.max(maxX, outer[i]);
+        minZ = Math.min(minZ, outer[i + 1]);
+        maxZ = Math.max(maxZ, outer[i + 1]);
+        sumX += outer[i];
+        sumZ += outer[i + 1];
+      }
+      const width = maxX - minX;
+      const depth = maxZ - minZ;
+      if (width > 9 && depth > 9) {
+        const cx = sumX / vertices;
+        const cz = sumZ / vertices;
+        const w = Math.min(width, depth) * (0.34 + (seed % 4) * 0.04);
+        const d = w * (0.7 + (seed % 3) * 0.12);
+        const extra = 2.2 + (seed % 6) * 0.8;
+        polygon(
+          [[cx - w / 2, cz - d / 2, cx + w / 2, cz - d / 2, cx + w / 2, cz + d / 2, cx - w / 2, cz + d / 2]],
+          top + extra,
+          top,
+          facade,
+          roof,
+        );
+        if (top > 80) {
+          const aw = 1.2;
+          polygon(
+            [[cx - aw / 2, cz - aw / 2, cx + aw / 2, cz - aw / 2, cx + aw / 2, cz + aw / 2, cx - aw / 2, cz + aw / 2]],
+            top + extra + 10 + (seed % 8),
+            top + extra,
+            "#737b83",
+            "#5c646c",
+          );
+        }
+      }
+    }
   }
 
   const geometry = new THREE.BufferGeometry();

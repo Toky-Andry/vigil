@@ -22,10 +22,10 @@ export function FlightPreview({locale, compact = false}: {locale: Locale; compac
   return <>
     {compact ? <button type="button" className={styles.secondary} onClick={()=>setOpen(true)}>
       <span className={styles.clip}><Play size={14} fill="currentColor" aria-hidden="true" /></span>
-      {locale === "fr" ? "Voir la vidéo" : "Watch video"}
+      {locale === "fr" ? "Film Higgsfield" : "Higgsfield film"}
     </button> : <button type="button" className={tour.flight} onClick={()=>setOpen(true)}>
       <Play size={44} />
-      <span><small>00:04 · HIGGSFIELD</small>{locale === "fr" ? "Survol nocturne" : "Night flight"}</span>
+      <span><small>00:04 · HIGGSFIELD · {locale === "fr" ? "VILLE RÉELLE" : "REAL CITY"}</small>{locale === "fr" ? "Survol nocturne" : "Night flight"}</span>
     </button>}
     {open && <CityVisit locale={locale} region={paris} film onExit={()=>setOpen(false)} />}
   </>;

@@ -33,7 +33,7 @@
 .visit::backdrop {background:#060c18}
 .scene {position:absolute; inset:0}
 .loading {display:grid; height:100%; place-items:center}
-.movie {width:100%;height:100%;object-fit:contain;background:#020610;padding-block:84px 98px}
+.movie {width:100%;height:100%;object-fit:cover;background:#020610}
 .top,.bottom {
   position:absolute;
   left:0;
