@@ -59,14 +59,14 @@ Neon Free donne 100 CU-heures de calcul par mois. Vigil écrit des métriques to
 
 ## 2. API sur Render
 
-1. Créez un compte Render sans carte.
-2. Nouveau **Web Service** depuis ce dépôt, ou utilisez `render.yaml`.
+1. Connectez Render au dépôt GitHub de Vigil.
+2. Choisissez **New → Blueprint** sur la branche `main`. Le fichier `render.yaml` définit un service gratuit à Francfort, dans la même région que la base Vigil. Renseignez uniquement `DATABASE_URL` dans Render. Le jeton interne est généré automatiquement. Conservez-le pour le service Python.
 3. Contexte Docker : racine du dépôt (`.`) ; Dockerfile : `apps/api/Dockerfile`. Le contexte racine est nécessaire pour copier `infra/db` dans l'image.
-4. Variables d'environnement :
+4. Pour une création manuelle sans Blueprint, configurez les variables suivantes dans Render.
    - `DATABASE_URL` : chaîne PostgreSQL Supabase, avec `sslmode=require`
    - `HOST=0.0.0.0`
-   - `CORS_ORIGINS=https://votre-site.vercel.app`
-   - `VIGIL_WEB_ORIGIN=https://votre-site.vercel.app`
+   - `CORS_ORIGINS=https://vigil-web.oneclic.workers.dev`
+   - `VIGIL_WEB_ORIGIN=https://vigil-web.oneclic.workers.dev`
    - `VIGIL_INTERNAL_TOKEN` : jeton aléatoire de 32 caractères minimum
    - `VIGIL_METRICS_RETENTION_DAYS=30`
 5. Render injecte `PORT` automatiquement. L'API écoute dessus.

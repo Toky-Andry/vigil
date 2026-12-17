@@ -1,7 +1,9 @@
 services:
   - type: web
     name: vigil-api
-    env: docker
+    runtime: docker
+    region: frankfurt
+    branch: main
     dockerfilePath: apps/api/Dockerfile
     dockerContext: .
     plan: free
@@ -12,10 +14,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: CORS_ORIGINS
-        sync: false
+        value: https://vigil-web.oneclic.workers.dev
       - key: VIGIL_WEB_ORIGIN
-        sync: false
+        value: https://vigil-web.oneclic.workers.dev
       - key: VIGIL_INTERNAL_TOKEN
-        sync: false
+        generateValue: true
       - key: VIGIL_METRICS_RETENTION_DAYS
         value: "30"
