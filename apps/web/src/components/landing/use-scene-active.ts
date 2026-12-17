@@ -28,5 +28,7 @@ export function useSceneActive(target: RefObject<HTMLElement | null>) {
 }
 
 export function needsLightRendering() {
-  return navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4;
+  const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
+  return (deviceMemory !== undefined && deviceMemory <= 4) ||
+    (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 4);
 }

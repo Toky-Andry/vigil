@@ -101,6 +101,8 @@
 .photo span {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
 @keyframes reveal {from {opacity:.25} to {opacity:1}}
 @media(prefers-reduced-motion:reduce){.photo{animation:none}}
+.walk {position:absolute;left:clamp(1rem,3vw,2.5rem);top:46%;transform:translateY(-50%);display:grid;gap:5px}
+.walk button {width:42px;padding:8px}
 .zoom {
   position:absolute;
   right:clamp(1rem,3vw,2.5rem);

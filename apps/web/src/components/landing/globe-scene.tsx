@@ -42,12 +42,17 @@ const CYAN = "#67e8f9";
 const AMBER = "#fbbf24";
 const ARC = "#7dd3fc";
 
+const LIGHT_TEXTURES = [
+  "/textures/earth_atmos_1024.webp",
+  "/textures/earth_lights_1024.webp",
+];
+
 const TEXTURES = [
   "/textures/earth_atmos_2048.jpg",
+  "/textures/earth_lights_2048.png",
   "/textures/earth_normal_2048.jpg",
   "/textures/earth_specular_2048.jpg",
   "/textures/earth_clouds_1024.png",
-  "/textures/earth_lights_2048.png",
 ];
 
 function latLonToVector3(lat: number, lon: number, radius = 1) {
@@ -60,24 +65,24 @@ function latLonToVector3(lat: number, lon: number, radius = 1) {
   );
 }
 
-function useEarthTextures() {
-  const loaded = useLoader(THREE.TextureLoader, TEXTURES) as THREE.Texture[];
+function useEarthTextures(light: boolean) {
+  const loaded = useLoader(THREE.TextureLoader, light ? LIGHT_TEXTURES : TEXTURES) as THREE.Texture[];
 
   return useMemo(() => {
-    const [day, normal, specular, clouds, lights] = loaded;
+    const [day, lights, normal = null, specular = null, clouds] = loaded;
 
     // Les cartes de couleur doivent être décodées en sRGB ; les cartes de
     // relief et de spéculaire restent linéaires.
     day.colorSpace = THREE.SRGBColorSpace;
-    clouds.colorSpace = THREE.SRGBColorSpace;
+    if (clouds) clouds.colorSpace = THREE.SRGBColorSpace;
     lights.colorSpace = THREE.SRGBColorSpace;
     for (const texture of loaded) {
-      texture.anisotropy = 8;
+      texture.anisotropy = light ? 1 : 8;
       texture.needsUpdate = true;
     }
 
     return { day, normal, specular, clouds, lights };
-  }, [loaded]);
+  }, [loaded, light]);
 }
 
 function useStarField(count = 900) {
@@ -236,11 +241,12 @@ function Arc({
   );
 }
 
-function Earth({ target, diving, reduced, onEnter }: Navigation) {
+function Earth({ target, diving, reduced, onEnter, light }: Navigation & { light: boolean }) {
   const frame = useRef<THREE.Group>(null);
   const globe = useRef<THREE.Group>(null);
   const cloudLayer = useRef<THREE.Mesh>(null);
-  const { day, normal, specular, clouds, lights } = useEarthTextures();
+  const { day, normal, specular, clouds, lights } = useEarthTextures(light);
+  const segments = light ? 48 : 96;
   const glow = useGlowTexture();
 
   useFrame((_, delta) => {
@@ -265,7 +271,7 @@ function Earth({ target, diving, reduced, onEnter }: Navigation) {
           const nearest = regions.reduce((a,b) => distance(a)<distance(b) ? a : b);
           onEnter(distance(nearest)<.014 ? nearest : target);
         }}>
-          <sphereGeometry args={[1, 96, 96]} />
+          <sphereGeometry args={[1, segments, segments]} />
           <meshPhongMaterial
             map={day}
             normalMap={normal}
@@ -279,7 +285,7 @@ function Earth({ target, diving, reduced, onEnter }: Navigation) {
           />
         </mesh>
 
-        <mesh ref={cloudLayer} scale={1.004}>
+        {clouds && <mesh ref={cloudLayer} scale={1.004}>
           <sphereGeometry args={[1, 96, 96]} />
           <meshPhongMaterial
             map={clouds}
@@ -288,7 +294,7 @@ function Earth({ target, diving, reduced, onEnter }: Navigation) {
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
-        </mesh>
+        </mesh>}
 
         <group position={latLonToVector3(target.lat,target.lon,1.02)}>
           <mesh>
@@ -358,7 +364,7 @@ export function GlobeScene({ active, light, ...navigation }: Navigation & { acti
       <directionalLight position={[-4, -1.5, -2]} intensity={0.4} color="#1e40af" />
       <Stars />
       <Suspense fallback={<EarthPlaceholder />}>
-        <Earth {...navigation} />
+        <Earth {...navigation} light={light} />
       </Suspense>
       {!navigation.diving && <Atmosphere />}
     </Canvas>

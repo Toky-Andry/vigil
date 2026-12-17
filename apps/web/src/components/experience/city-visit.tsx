@@ -8,6 +8,8 @@ import type { Locale } from "@/lib/landing-copy";
 import views from "@/lib/views.json";
 import styles from "./visit.module.css";
 
+const CityModel = dynamic(() => import("./city-model"), { ssr: false });
+
 const Skyline = dynamic(() => import("./skyline"), { ssr: false,
   loading: () => <div className={styles.loading} role="status">Vigil 3D…</div>,
 });
@@ -42,6 +44,9 @@ export function CityVisit({ locale, region, metrics, onExit, film }: Props) {
   const city = place.city[locale];
   const photos = views[place.name as Exclude<keyof typeof views, "room">];
   const photo = level === 2 ? views.room : photos[level];
+  const [failedCity, setFailedCity] = useState("");
+  const district = photos[0].file.split("/").pop()!.replace(".webp", "");
+  const model = level !== 2 && failedCity !== district;
 
   useEffect(() => {
     const node = dialog.current!;
@@ -62,6 +67,8 @@ export function CityVisit({ locale, region, metrics, onExit, film }: Props) {
     setReset(n => n + 1);
   }
   function change(delta: number) {
+    // Keep arrow navigation active when the focused street control disappears.
+    dialog.current?.focus({ preventScroll: true });
     setPlace(regions[(regions.indexOf(place) + delta + regions.length) % regions.length]);
     tour(0);
   }
@@ -74,6 +81,8 @@ export function CityVisit({ locale, region, metrics, onExit, film }: Props) {
       }}>
       <div className={styles.scene}>
         {watch ? <video className={styles.movie} controls playsInline muted autoPlay src="/flight.mp4" poster="/flight.jpg" onEnded={() => tour(0)} />
+          : model ? <CityModel city={district} level={level} reset={reset} en={en}
+              enter={() => tour(level + 1)} fallback={() => setFailedCity(district)} />
           : <Skyline photo={photo} en={en} level={level} reset={reset} enter={() => tour(level === 2 ? 0 : level + 1)} />}
       </div>
       <div className={styles.top}>
@@ -91,10 +100,18 @@ export function CityVisit({ locale, region, metrics, onExit, film }: Props) {
       <div className={styles.bottom}>
         {!watch && <>
           <div className={styles.credit}>
+            {model ? <>
+              <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
+              {" · "}<a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a>
+              {" · "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+              {" · "}<a href={`/districts/${district}.json`} download>ODbL</a>
+            </> : <>
+            {level !== 2 && (en ? "Photo fallback · " : "Vue photo de secours · ")}
             {level === 2 && (en ? "CERN reference photo · " : "Photo d’illustration du CERN · ")}
             <a href={photo.source} target="_blank" rel="noopener noreferrer">© {photo.author}</a>
             {" · "}<a href={photo.link} target="_blank" rel="noopener noreferrer">{photo.license}</a>
             {en ? " · Resized WebP" : " · WebP redimensionné"}
+            </>}
           </div>
           <div className={styles.readout} data-alert={data.critical}>
             <b>{data.server}</b>
