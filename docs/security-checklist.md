@@ -102,7 +102,7 @@ Sans domaine commun, testez la connexion dans Chrome, Firefox et Safari. Un éch
 4. Mot de passe oublié : le lien doit contenir `#token=` et jamais `?token=`.
 5. Tester l'API Data Supabase avec la clé `anon` : accès refusé.
 6. Vérifier que Render reçoit bien `CORS_ORIGINS`, `VIGIL_WEB_ORIGIN`, `VIGIL_INTERNAL_TOKEN` et `DATABASE_URL`.
-   Si seul le site Cloudflare actuel utilise l’API, définir les deux origines sur `https://vigil-web.oneclic.workers.dev` sans barre finale. Pour les confirmations par e-mail, ajouter `VIGIL_SMTP_URL` et `VIGIL_MAIL_FROM` dans Render et tester la réception.
+   Si seul le site Cloudflare actuel utilise l’API, définir les deux origines sur `https://vigil-web.oneclic.workers.dev` sans barre finale. Pour les confirmations par e-mail sur Render gratuit, ajouter `VIGIL_BREVO_API_KEY` et `VIGIL_MAIL_FROM` et tester la réception.
 7. Vérifier que le service Python utilise le même `VIGIL_INTERNAL_TOKEN`.
 8. Garder le jeton interne et les clés `vgl_live_...` hors des journaux, des captures et du dépôt.
 

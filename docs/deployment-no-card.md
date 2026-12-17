@@ -113,16 +113,23 @@ Créez un moniteur gratuit (UptimeRobot) qui appelle `https://votre-api.onrender
 
 ## 7. E-mail de confirmation
 
-Pour l'inscription et la confirmation par e-mail, configurez un relais SMTP gratuit (Brevo, Mailjet, SMTP2GO) et renseignez dans Render :
+Render gratuit [bloque les ports SMTP 25, 465 et 587](https://render.com/docs/free). Le transport SMTP reste disponible en local. Pour utiliser [l’API HTTPS de Brevo](https://developers.brevo.com/docs/send-a-transactional-email) sur Render, validez un expéditeur dans Brevo et générez une clé API. Ajoutez ensemble les deux variables suivantes dans **Environment** du service API. Gardez la clé hors de Git, de Cloudflare et des captures. Laissez `VIGIL_SMTP_URL` absente.
 
 ```dotenv
-VIGIL_SMTP_URL=smtps://user:password@smtp.example.com:465
-VIGIL_MAIL_FROM="Vigil <no-reply@example.com>"
+VIGIL_BREVO_API_KEY=<clé API Brevo>
+VIGIL_MAIL_FROM=expediteur-verifie@example.com
 ```
 
 ## OAuth (facultatif)
 
-Si vous activez Google ou GitHub, mettez à jour les URI de retour vers `https://votre-api.onrender.com/api/v1/auth/.../callback` et l'origine du site vers `https://votre-site.vercel.app`.
+Utilisez `https://vigil-web.oneclic.workers.dev` comme origine du site. Le navigateur reçoit un cookie temporaire sur ce domaine au début de chaque connexion. Le retour du fournisseur doit donc passer par ce même domaine.
+
+| Fournisseur | Retour à inscrire chez le fournisseur et dans Render |
+| --- | --- |
+| [Google Cloud](https://console.cloud.google.com/auth/clients) | `VIGIL_GOOGLE_REDIRECT_URI=https://vigil-web.oneclic.workers.dev/api/v1/auth/google/callback` |
+| [GitHub OAuth Apps](https://github.com/settings/developers) | `VIGIL_GITHUB_REDIRECT_URI=https://vigil-web.oneclic.workers.dev/api/v1/auth/github/callback` |
+
+Pour chaque fournisseur, enregistrez en une opération sur Render l’URI, l’identifiant client et le secret client avec le même préfixe (`VIGIL_GOOGLE_` ou `VIGIL_GITHUB_`) et les suffixes `REDIRECT_URI`, `CLIENT_ID` et `CLIENT_SECRET`. Utilisez une application GitHub dédiée à la production pour conserver le retour local. Vérifiez ensuite `/api/v1/auth/google/status` ou `/api/v1/auth/github/status`, puis testez une connexion complète.
 
 ## Limites de cette pile
 

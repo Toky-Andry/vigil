@@ -49,6 +49,7 @@ const schema = z.object({
     "VIGIL_WEB_ORIGIN doit être une origine HTTPS simple en production",
   ),
   VIGIL_SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+  VIGIL_BREVO_API_KEY: z.string().trim().min(1).optional(),
   VIGIL_MAIL_FROM: z.string().optional(),
   VIGIL_GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
   VIGIL_GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
@@ -57,6 +58,8 @@ const schema = z.object({
   VIGIL_GITHUB_CLIENT_SECRET: z.string().trim().min(1).optional(),
   VIGIL_GITHUB_REDIRECT_URI: z.url({ protocol: /^https?$/ }).optional(),
 })
+  .refine(c => !c.VIGIL_BREVO_API_KEY || (!c.VIGIL_SMTP_URL && z.email().safeParse(c.VIGIL_MAIL_FROM).success),
+    "Pour Brevo, indiquez une adresse vérifiée seule dans VIGIL_MAIL_FROM et retirez VIGIL_SMTP_URL")
   .refine(c => validOAuthConfig(c.VIGIL_GOOGLE_CLIENT_ID, c.VIGIL_GOOGLE_CLIENT_SECRET, c.VIGIL_GOOGLE_REDIRECT_URI),
     "Configurez les trois variables Google et une adresse de retour HTTPS en production")
   .refine(c => validOAuthConfig(c.VIGIL_GITHUB_CLIENT_ID, c.VIGIL_GITHUB_CLIENT_SECRET, c.VIGIL_GITHUB_REDIRECT_URI),
