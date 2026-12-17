@@ -38,9 +38,10 @@ export async function ingestRoutes(app: FastifyInstance) {
     const key = extractKey(req.headers);
     if (!key) return reply.code(401).send({ error: "missing_api_key" });
 
+    const keyHash = hashKey(key);
     const { rows } = await pool.query(
-      "SELECT id, workspace_id FROM servers WHERE api_key_hash = $1 AND revoked_at IS NULL",
-      [hashKey(key)],
+      "SELECT id FROM servers WHERE api_key_hash = $1 AND revoked_at IS NULL",
+      [keyHash],
     );
     if (rows.length === 0) {
       return reply.code(401).send({ error: "invalid_api_key" });
@@ -63,22 +64,31 @@ export async function ingestRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: "timestamp_out_of_range" });
     }
 
-    const accepted = await pool.query(
+    // La révocation et l'ingestion se sérialisent sur le même serveur.
+    // Un doublon reste acquitté, sans renouveler le signal de présence.
+    const accepted = await pool.query<{ workspace_id: string; inserted: boolean }>(
       `WITH active AS (
-         UPDATE servers SET last_seen_at = GREATEST(now(), last_seen_at)
-         WHERE id = $1 AND revoked_at IS NULL RETURNING id
+         SELECT id, workspace_id FROM servers
+         WHERE id = $1 AND api_key_hash = $10 AND revoked_at IS NULL
+         FOR UPDATE
        ), recorded AS (
          INSERT INTO metrics
          (server_id, ts, cpu_pct, ram_pct, disk_pct, load1, net_rx_bps, net_tx_bps, interval_s)
          SELECT id, $2, $3, $4, $5, $6, $7, $8, $9 FROM active
          ON CONFLICT (server_id, ts) DO NOTHING
+         RETURNING server_id
+       ), refreshed AS (
+         UPDATE servers SET last_seen_at = GREATEST(now(), last_seen_at)
+         FROM recorded WHERE servers.id = recorded.server_id
+         RETURNING servers.id
        )
-       SELECT id FROM active`,
+       SELECT workspace_id, EXISTS (SELECT 1 FROM refreshed) AS inserted FROM active`,
       [serverId, ts, m.cpu_pct, m.ram_pct, m.disk_pct,
-       m.load1 ?? null, m.net_rx_bps ?? null, m.net_tx_bps ?? null, m.interval_s],
+       m.load1 ?? null, m.net_rx_bps ?? null, m.net_tx_bps ?? null, m.interval_s, keyHash],
     );
     if (!accepted.rowCount) return reply.code(401).send({ error: "invalid_api_key" });
-    publish({ type: "metric", server_id: serverId }, rows[0].workspace_id);
+    const result = accepted.rows[0];
+    if (result.inserted) publish({ type: "metric", server_id: serverId }, result.workspace_id);
     return reply.code(202).send({ ok: true });
   });
 }

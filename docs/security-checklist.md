@@ -2,6 +2,12 @@
 
 Date : 9 décembre 2026. Périmètre : API Fastify, site Next.js, agent Node, service Python, migrations PostgreSQL, Docker et configuration Render/Vercel/Supabase.
 
+## Revue de l’API du 17 décembre 2026
+
+- Deux envois simultanés pour le même serveur et le même horodatage reçoivent chacun une réponse HTTP 202. Seule la première insertion publie un événement et actualise `last_seen_at`. Le test vérifie aussi qu’un nouvel envoi du doublon laisse un serveur hors ligne.
+- Les 13 migrations et les six suites de tests de l’API ont réussi sur PostgreSQL 16 en local. Le contrôle TypeScript a réussi et `npm audit --omit=dev` n’a signalé aucune vulnérabilité connue dans les dépendances de production de l’API.
+- La démo Cloudflare utilise des données simulées. Les droits Supabase, la livraison des e-mails et les sessions entre domaines restent à vérifier sur l’environnement cible.
+
 ## Revue du 14 décembre 2026
 
 - La connexion par mot de passe vérifie à nouveau le hachage sous verrou PostgreSQL avant de créer une session. Une réinitialisation concurrente invalide ainsi les connexions fondées sur l’ancien mot de passe.
@@ -33,9 +39,9 @@ Vérifiez ensuite qu'une requête REST avec la clé `anon` ne renvoie aucune lig
 
 ### 2. Cookie entre deux domaines différents
 
-Avec les adresses gratuites par défaut, le site est sur `*.vercel.app` et l'API sur `*.onrender.com`. Ce sont deux sites différents. Le cookie de session est donc un cookie tiers.
+Si le site Cloudflare `https://vigil-web.oneclic.workers.dev` appelle directement une API sur `*.onrender.com`, le navigateur traite le cookie de session comme un cookie tiers.
 
-Le code de production utilise maintenant `SameSite=None; Secure` et le préfixe `__Host-`. Cela fonctionne seulement si le navigateur accepte les cookies tiers. Safari les bloque, et Chrome les limite de plus en plus.
+Le code de production utilise `SameSite=None; Secure` et le préfixe `__Host-`. Tester la connexion avec les cookies tiers bloqués, puis recharger la page et vérifier que la session et le flux en direct restent actifs.
 
 Solution recommandée : utiliser un même domaine pour le site et l'API, par exemple :
 
@@ -71,6 +77,7 @@ Sans domaine commun, testez la connexion dans Chrome, Firefox et Safari. Un éch
 4. Mot de passe oublié : le lien doit contenir `#token=` et jamais `?token=`.
 5. Tester l'API Data Supabase avec la clé `anon` : accès refusé.
 6. Vérifier que Render reçoit bien `CORS_ORIGINS`, `VIGIL_WEB_ORIGIN`, `VIGIL_INTERNAL_TOKEN` et `DATABASE_URL`.
+   Si seul le site Cloudflare actuel utilise l’API, définir les deux origines sur `https://vigil-web.oneclic.workers.dev` sans barre finale. Pour les confirmations par e-mail, ajouter `VIGIL_SMTP_URL` et `VIGIL_MAIL_FROM` dans Render et tester la réception.
 7. Vérifier que le service Python utilise le même `VIGIL_INTERNAL_TOKEN`.
 8. Garder le jeton interne et les clés `vgl_live_...` hors des journaux, des captures et du dépôt.
 

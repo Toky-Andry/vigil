@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import Fastify from "fastify";
+import { subscribe } from "../src/events/bus.js";
 
 test("Créer un serveur, révoquer son agent et effacer son historique", async () => {
   assert.ok(process.env.VIGIL_TEST_DATABASE_URL, "Définissez VIGIL_TEST_DATABASE_URL vers une base de test migrée.");
@@ -56,9 +57,24 @@ test("Créer un serveur, révoquer son agent et effacer son historique", async (
     const ingest = { method: "POST" as const, url: "/ingest", headers: { "x-api-key": api_key },
       payload: { cpu_pct: 61, ram_pct: 50, disk_pct: 30 } };
     assert.equal((await app.inject({ ...ingest, payload: { ...ingest.payload, interval_s: 0 } })).statusCode, 400);
-    assert.equal((await app.inject({ ...ingest, payload: { ...ingest.payload, interval_s: 2.5 } })).statusCode, 202);
+    const sample = { ...ingest, payload: { ...ingest.payload, interval_s: 2.5, ts: new Date().toISOString() } };
+    let notifications = 0;
+    const unsubscribe = subscribe(event => {
+      if (event.type === "metric" && event.server_id === id) notifications++;
+    });
+    try {
+      const responses = await Promise.all([app.inject(sample), app.inject(sample)]);
+      assert.deepEqual(responses.map(response => response.statusCode), [202, 202]);
+      assert.equal(notifications, 1, "Un seul événement pour une mesure reçue deux fois");
+      assert.equal((await summary())?.status, "online");
+      await pool.query("UPDATE servers SET last_seen_at = now() - interval '2 minutes' WHERE id = $1", [id]);
+      assert.equal((await app.inject(sample)).statusCode, 202);
+      assert.equal((await summary())?.status, "offline");
+      assert.equal(notifications, 1);
+    } finally {
+      unsubscribe();
+    }
     assert.equal((await pool.query("SELECT interval_s FROM metrics WHERE server_id=$1", [id])).rows[0].interval_s, 2.5);
-    assert.equal((await summary())?.status, "online");
 
     const revoke = { method: "POST" as const, url: `/servers/${id}/revoke` };
     assert.equal((await app.inject(revoke)).statusCode, 401);
