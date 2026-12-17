@@ -87,7 +87,7 @@ export function CityVisit({ locale, region, metrics, onExit, film }: Props) {
       </div>
       <div className={styles.top}>
         <div className={styles.position}>
-          <small>{watch ? (en ? "Higgsfield film · real city" : "Film Higgsfield · ville réelle") : `Vigil / ${en ? "Simulated data" : "Données simulées"}`}</small>
+          <small>{watch ? (en ? "Video · real city" : "Vidéo · ville réelle") : `Vigil / ${en ? "Simulated data" : "Données simulées"}`}</small>
           {watch ? <h2>{en ? "Night flight" : "Survol nocturne"}</h2> :
             <div className={styles.nav}>
               <button onClick={() => change(-1)} aria-label={en ? "Previous city" : "Ville précédente"}><ChevronLeft /></button>
