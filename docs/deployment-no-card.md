@@ -17,6 +17,20 @@ npm.cmd --prefix apps/web run start
 
 Pour retrouver l’application complète, ouvrez une nouvelle fenêtre sans ces variables et relancez la compilation. Les sections suivantes concernent uniquement cette installation.
 
+## Vitrine et démo sur Cloudflare Workers
+
+Cloudflare Workers sert la vitrine avec son plan gratuit (fichiers statiques illimités, 500 builds par mois). Le projet utilise l’adaptateur `@opennextjs/cloudflare` (version 1.21.0, compatible avec Next.js 16.4.6). La configuration se trouve dans `apps/web/wrangler.jsonc` et `apps/web/open-next.config.ts`.
+
+1. Connectez-vous à Cloudflare avec Wrangler : `npx wrangler login` (à faire une fois sur votre PC).
+2. Construisez et testez en local dans le moteur Cloudflare : `npm --prefix apps/web run cf:build`, puis `npm --prefix apps/web run cf:preview`. Ouvrez `http://127.0.0.1:8787`.
+3. Déployez : `npm --prefix apps/web run cf:deploy`. Le site sera sur `https://vigil-web.<votre-sous-domaine>.workers.dev`.
+
+Pour un déploiement automatique depuis GitHub : dans Cloudflare, ouvrez **Workers & Pages**, cliquez sur **Create**, puis **Import a repository**. Choisissez `Toky-Andry/vigil`, la branche `main`, le répertoire racine `apps/web`, la commande de build `npm run cf:build` et la commande de déploiement `npx wrangler deploy`.
+
+Le mode vitrine est activé par `VIGIL_PORTFOLIO=true` dans `apps/web/.env.production` (pour la compilation) et dans `wrangler.jsonc` (pour l’exécution). `apps/web/public/_headers` règle le cache long des fichiers statiques. Aucune clé ni base de données n’est nécessaire pour la vitrine.
+
+Après publication, ouvrez `/`, `/en`, `/demo`, `/en/demo` et vérifiez que `/login` redirige vers `/demo`. Le plan gratuit limite le code dynamique à 10 ms de processeur par requête. La vitrine est prérendue et servie depuis le cache statique, mais vérifiez le site en ligne après le premier déploiement. L’adaptateur indique aussi que `cacheComponents` n’est pas encore entièrement pris en charge ; si une page échoue, utilisez Vercel en attendant une mise à jour de l’adaptateur.
+
 ## Application complète
 
 Cette approche utilise uniquement des offres gratuites sans carte :
