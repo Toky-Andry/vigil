@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { migrationFiles } from "./migration-files.js";
 import { validDatabaseUrl } from "../guards.js";
+import { postgresUrl } from "../postgres.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const MIGRATIONS_DIR = path.join(ROOT, "infra", "db");
@@ -24,7 +25,7 @@ async function main() {
   const args = process.argv.slice(2);
   const baseline = args[0] === "--baseline";
   const files = migrationFiles(fs.readdirSync(MIGRATIONS_DIR).filter(name => name.endsWith(".sql")).sort(), args);
-  const client = new pg.Client({ connectionString: databaseUrl() });
+  const client = new pg.Client({ connectionString: postgresUrl(databaseUrl()) });
   await client.connect();
 
   try {

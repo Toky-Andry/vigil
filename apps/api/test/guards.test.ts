@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { X509Certificate } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { postgresUrl } from "../src/postgres.js";
 import test from "node:test";
 import { migrationFiles } from "../src/scripts/migration-files.js";
 import { allowsOrigin, validDatabaseUrl } from "../src/guards.js";
@@ -48,4 +51,16 @@ test("la configuration PostgreSQL de production vérifie l’hôte et le mode TL
   assert.ok(!validDatabaseUrl("postgres://db.example/db?sslmode=require&sslmode=disable"));
   assert.ok(!validDatabaseUrl("postgres://localhost/db?host=db.example"));
   assert.ok(!validDatabaseUrl("not a URL"));
+});
+
+test("le pooler Supabase vérifie le certificat et le nom d’hôte", () => {
+  const raw = "postgres://user:a%40b@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=require";
+  const url = new URL(postgresUrl(raw));
+  assert.equal(url.password, "a%40b");
+  assert.equal(url.searchParams.get("sslmode"), "verify-full");
+  const ca = new X509Certificate(readFileSync(url.searchParams.get("sslrootcert")!));
+  assert.ok(ca.ca && ca.verify(ca.publicKey));
+  assert.match(ca.subject, /Supabase Root 2021 CA/);
+  const other = raw.replace(".com:", ".com.example:");
+  assert.equal(postgresUrl(other), other);
 });

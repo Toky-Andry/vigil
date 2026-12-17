@@ -74,6 +74,8 @@ Neon Free donne 100 CU-heures de calcul par mois. Vigil écrit des métriques to
 
 Le démarrage applique les migrations SQL avant de lancer l'API.
 
+Pour le pooler partagé Supabase, le migrateur et l’API utilisent `sslmode=verify-full` avec le [certificat racine public de Supabase](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) livré dans `apps/api/supabase-ca.crt`. Prévoir son renouvellement avant le 26 avril 2031 ou lors de la rotation de l’autorité de certification.
+
 ## 3. Site web sur Vercel
 
 1. Importez le dépôt dans Vercel.
