@@ -16,7 +16,7 @@ test("GitHub préserve les comptes Google, les invitations et la vérification d
   try {
     await admin.query("CREATE SCHEMA " + schema);
     await admin.query("SET search_path TO " + schema);
-    for (const file of ["001_init", "003_alerts", "004_auth", "005_workspaces", "006_email_verification", "007_google_auth"]) {
+    for (const file of ["001_init", "003_alerts", "004_auth", "005_workspaces", "006_email_verification", "007_google_auth", "015_workspace_roles"]) {
       await migrate(file);
     }
     const url = new URL(connectionString);

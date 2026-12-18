@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceAccess } from "@/components/shell/workspace-switcher";
+
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { OAuthActions } from "@/components/auth/oauth-actions";
@@ -177,6 +179,7 @@ function RuleEditor({ rule, saveState, busy, onSave }: {
 }
 
 export function SettingsView() {
+  const { canEdit } = useWorkspaceAccess();
   const [rules, setRules] = useState<AlertRule[] | null>(null);
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -295,12 +298,12 @@ export function SettingsView() {
           {!rules && !error && <p className="text-sm text-muted">Chargement des règles…</p>}
           {rules?.length === 0 && <p className="text-sm text-muted">Aucune règle active.</p>}
           {rules && rules.length > 0 && (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <fieldset disabled={!canEdit} className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {rules.map((rule) => (
                 <RuleEditor key={`${rule.id}-${rule.revision}`} rule={rule} saveState={saveState}
                   busy={loading || saveState?.status === "saving"} onSave={save} />
               ))}
-            </div>
+            </fieldset>
           )}
         </div>
       </section>

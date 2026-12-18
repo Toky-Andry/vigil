@@ -23,6 +23,9 @@ export const loginCredentials = z.object({
 export const adminCredentials = loginCredentials.extend({ password: loginCredentials.shape.password.min(12) });
 
 declare module "fastify" {
+  interface FastifyContextConfig {
+    allowWorkspaceAdmin?: boolean;
+  }
   interface FastifyRequest {
     user: Session;
     workspaceId: string;
@@ -94,18 +97,28 @@ export async function requireUser(req: FastifyRequest, reply: FastifyReply): Pro
   }
   req.user = user;
   const workspace = req.headers["x-vigil-workspace"] ?? user.id;
-  if (typeof workspace !== "string" || !z.uuid().safeParse(workspace).success ||
-      !(await canAccessWorkspace(user.id, workspace))) {
+  const role = typeof workspace === "string" && z.uuid().safeParse(workspace).success
+    ? await workspaceRole(user.id, workspace) : null;
+  if (!role || typeof workspace !== "string") {
     await reply.code(403).send({ error: "workspace_unavailable" });
+    return;
+  }
+  if (role !== "owner" && !["GET", "HEAD", "OPTIONS"].includes(req.method)
+      && !(role === "admin" && req.routeOptions.config.allowWorkspaceAdmin)) {
+    await reply.code(403).send({ error: "insufficient_permissions" });
     return;
   }
   req.workspaceId = workspace;
 }
 
+async function workspaceRole(user: string, workspace: string) {
+  if (workspace === user) return "owner";
+  const membership = await pool.query<{role: "viewer" | "admin"}>("SELECT role FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", [workspace, user]);
+  return membership.rows[0]?.role;
+}
+
 export async function canAccessWorkspace(user: string, workspace: string): Promise<boolean> {
-  if (workspace === user) return true;
-  const membership = await pool.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2", [workspace, user]);
-  return membership.rowCount === 1;
+  return Boolean(await workspaceRole(user, workspace));
 }
 
 export async function createSession(userId: string, reply: FastifyReply, db: Pick<PoolClient, "query"> = pool): Promise<string> {

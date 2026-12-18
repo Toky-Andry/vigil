@@ -33,7 +33,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     return rows;
   });
 
-  app.put("/settings/alert-rules/:id", async (req, reply) => {
+  app.put("/settings/alert-rules/:id", { config: { allowWorkspaceAdmin: true } }, async (req, reply) => {
     const params = RuleId.safeParse(req.params);
     const edit = RuleEdit.safeParse(req.body);
     if (!params.success || !edit.success) return reply.code(400).send({ error: "invalid_rule" });

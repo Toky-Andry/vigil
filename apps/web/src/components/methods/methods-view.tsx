@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceAccess } from "@/components/shell/workspace-switcher";
+
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
@@ -261,6 +263,7 @@ function MethodCard({
 }
 
 export function MethodsView() {
+  const { canEdit } = useWorkspaceAccess();
   const [data, setData] = useState<{
     summary: MethodsSummary;
     servers: ServerSummary[];
@@ -313,7 +316,7 @@ export function MethodsView() {
         </button>
       </div>
 
-      {data && <ExperimentPanel servers={data.servers} active={data.active} reload={reload} />}
+      {canEdit && data && <ExperimentPanel servers={data.servers} active={data.active} reload={reload} />}
 
       {summary && (
         <div className="mt-6 grid gap-3 sm:grid-cols-3">

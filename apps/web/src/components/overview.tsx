@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceAccess } from "@/components/shell/workspace-switcher";
+
 import Link from "next/link";
 import { useState } from "react";
 import { CircleAlert, Plus, Radio, Server, ServerOff, WifiOff } from "lucide-react";
@@ -30,6 +32,7 @@ function priority(server: ServerSummary) {
 }
 
 export function Overview() {
+  const { canEdit } = useWorkspaceAccess();
   const { servers, error, refresh } = useServers();
   const [filter, setFilter] = useState<Filter>("all");
   const visible = servers?.filter(server => matches(server, filter))
@@ -39,10 +42,10 @@ export function Overview() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Vue d’ensemble</h1>
-        <Link href="/servers?add=1" className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-bg hover:brightness-110">
+        {canEdit && <Link href="/servers?add=1" className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-bg hover:brightness-110">
           <Plus size={16} aria-hidden="true" />
           Ajouter un serveur
-        </Link>
+        </Link>}
       </header>
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm">
@@ -57,7 +60,7 @@ export function Overview() {
             <ServerOff size={18} className="text-muted" aria-hidden="true" />
             Aucun serveur à surveiller
           </h2>
-          <p className="mt-2 text-sm text-muted">Ajoutez un serveur pour obtenir une clé d’agent et commencer la collecte.</p>
+          {canEdit && <p className="mt-2 text-sm text-muted">Ajoutez un serveur pour obtenir une clé d’agent et commencer la collecte.</p>}
         </section>
       )}
       {servers && servers.length > 0 && visible && (

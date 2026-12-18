@@ -33,9 +33,11 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await pool.query("UPDATE alert_rules SET threshold=77 WHERE metric='cpu_pct'");
     await migrate("005_workspaces");
     await migrate("006_email_verification");
+    await migrate("015_workspace_roles");
     await migrate("013_metric_interval");
     await pool.query("UPDATE users SET email_verified_at=now() WHERE id=$1", [owner.id]);
 
+    let message = "";
     const deliveries = new Map<string, string>();
     await app.register(websocket);
     await app.register((await import("../src/routes/auth.js")).authRoutes, { sendVerification: async (to: string, token: string) => {
@@ -44,7 +46,12 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await app.register((await import("../src/routes/stream.js")).streamRoutes);
     await app.register(async d => {
       d.addHook("onRequest", requireUser);
-      await d.register((await import("../src/routes/workspaces.js")).workspaceRoutes);
+      await d.register((await import("../src/routes/workspaces.js")).workspaceRoutes, {
+        mailer: async (_to: string, _subject: string, body: string) => {
+          if (body.includes("administrateur")) throw new Error("offline");
+          message = body;
+        },
+      });
       await d.register((await import("../src/routes/servers.js")).serverRoutes);
       await d.register((await import("../src/routes/incidents.js")).incidentRoutes);
       await d.register((await import("../src/routes/settings.js")).settingsRoutes);
@@ -103,12 +110,14 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     const triggered = await pool.query("SELECT server_id FROM incidents WHERE method='static' AND status='open'");
     assert.deepEqual(triggered.rows, [{ server_id: server.id }]);
     const personal = (await get("/workspaces", bob)).json().personal;
-    const invite = async () => {
-      const res = await post("/invitations", alice, { email: email.toUpperCase() });
+    const invite = async (role?: string) => {
+      const res = await post("/invitations", alice, { email: email.toUpperCase(), role, sendEmail: !!role });
       assert.equal(res.statusCode, 201, res.body);
+      assert.equal(res.json().delivery, role === "admin" ? "unavailable" : role ? "sent" : "manual");
+      assert.equal(res.json().role, role ?? "viewer");
       return { token: res.json().token };
     };
-    const cancelled = await invite();
+    const cancelled = await invite("admin");
     const listing = (await get("/members", alice)).json();
     assert.equal(listing.invitations.length, 1);
     assert.equal((await remove("/invitations/" + listing.invitations[0].id, alice)).statusCode, 204);
@@ -125,7 +134,8 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     const expired = await invite();
     await pool.query("UPDATE workspace_invitations SET expires_at=now()-interval '1 second'");
     await expectLinkError(expired, bob, 410, "invitation_expired");
-    const token = await invite();
+    const token = await invite("viewer");
+    assert.ok(message.includes("/invite#" + token.token));
     await expectLinkError(expired, bob, 404, "invitation_unavailable"); // Superseded by the new link.
     await expectLinkError(token, alice, 403, "invitation_account_mismatch");
     assert.equal((await post(check, alice, token)).json().recipient_email, email);
@@ -146,6 +156,20 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     assert.equal((await remove("/members/" + personal, shared)).statusCode, 403);
     assert.equal((await get("/members", alice)).json().members[0].email, email);
 
+    const change = (headers: Headers, role: string) => app.inject({
+      method: "PUT", url: "/members/" + personal, headers, payload: { role },
+    });
+    assert.equal((await post("/servers", shared, { name: "test" })).statusCode, 403);
+    assert.equal((await post("/experiments", shared, {})).statusCode, 403);
+    assert.equal((await app.inject({ method: "PUT", url: rules + "/" + cpu.id, headers: shared, payload: {} })).statusCode, 403);
+    assert.equal((await change(shared, "admin")).statusCode, 403);
+    assert.equal((await change(alice, "owner")).statusCode, 400);
+    assert.equal((await change(alice, "admin")).statusCode, 204);
+    assert.equal((await post("/servers", shared, { name: "test" })).statusCode, 201);
+    assert.equal((await remove("/servers/" + server.id, shared)).statusCode, 403);
+    assert.equal((await post("/invitations", shared, { email })).statusCode, 403);
+    assert.equal((await change(alice, "viewer")).statusCode, 204);
+    assert.equal((await post("/servers/" + server.id + "/revoke", shared, {})).statusCode, 403);
     const socket = await app.injectWS("/ws?workspace=" + owner.id, { headers: bob });
     const events: string[] = [];
     socket.on("message", raw => events.push(JSON.parse(raw.toString()).server_id));

@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkspaceProvider } from "./workspace-switcher";
+
 import { Suspense, type ReactNode } from "react";
 import { AuthGate } from "@/components/auth/auth-gate";
 import type { CurrentUser } from "@/lib/auth-api";
@@ -12,7 +14,7 @@ import { useIncidents } from "@/hooks/use-incidents";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AuthGate>
-      {(user) => (user ? <AuthenticatedShell user={user}>{children}</AuthenticatedShell> : children)}
+      {(user) => (user ? <WorkspaceProvider><AuthenticatedShell user={user}>{children}</AuthenticatedShell></WorkspaceProvider> : children)}
     </AuthGate>
   );
 }

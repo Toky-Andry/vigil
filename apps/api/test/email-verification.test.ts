@@ -43,6 +43,7 @@ test("Une confirmation lie l’adresse à la session avant de donner accès à V
     "INSERT INTO servers (workspace_id, name, api_key_prefix, api_key_hash) VALUES ($1,'existing','legacy','legacy') RETURNING id", [owner.id],
   );
   await migrate("006_email_verification");
+  await migrate("015_workspace_roles");
 
   const deliveries = new Map<string, string>();
   let mailAvailable = true;

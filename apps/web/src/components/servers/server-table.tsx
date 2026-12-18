@@ -1,3 +1,4 @@
+import { useWorkspaceAccess } from "@/components/shell/workspace-switcher";
 import Link from "next/link";
 import { useState } from "react";
 import { Clock3, Cpu, HardDrive, KeyRound, MemoryStick, Server, TriangleAlert, Trash2 } from "lucide-react";
@@ -42,6 +43,7 @@ function Metric({ value }: { value: number | null }) {
 }
 
 function ServerActions({ server, onChange }: { server: ServerSummary; onChange: () => void }) {
+  const { canEdit, isOwner } = useWorkspaceAccess();
   const [action, setAction] = useState<"delete" | "revoke" | null>(null);
   const [pending, setPending] = useState(false);
   const [completed, setCompleted] = useState<"delete" | "revoke" | null>(null);
@@ -70,6 +72,7 @@ function ServerActions({ server, onChange }: { server: ServerSummary; onChange: 
     }
   }
 
+  if (!canEdit || (!isOwner && action === "delete")) return <span className="text-xs text-muted">Lecture seule</span>;
   if (completed === "delete") return <span role="status" className="text-xs text-muted">Serveur supprimé.</span>;
 
   if (!action) {
@@ -87,13 +90,13 @@ function ServerActions({ server, onChange }: { server: ServerSummary; onChange: 
             <KeyRound size={13} aria-hidden="true" /> Révoquer
           </button>
         )}
-        <button
+        {isOwner && <button
           type="button"
           className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-danger transition-colors hover:border-danger/60 hover:bg-danger/10"
           onClick={() => setAction("delete")}
         >
           <Trash2 size={13} aria-hidden="true" /> Supprimer
-        </button>
+        </button>}
       </div>
     );
   }

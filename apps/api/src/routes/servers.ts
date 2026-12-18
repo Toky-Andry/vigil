@@ -27,7 +27,7 @@ const Query = z.object({
 });
 
 export async function serverRoutes(app: FastifyInstance) {
-  app.post("/servers", async (req, reply) => {
+  app.post("/servers", { config: { allowWorkspaceAdmin: true } }, async (req, reply) => {
     const body = NewServer.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "invalid_server" });
     const { name, ip, os } = body.data;
@@ -36,7 +36,7 @@ export async function serverRoutes(app: FastifyInstance) {
     return reply.code(201).send(server);
   });
 
-  app.post("/servers/:id/revoke", async (req, reply) => {
+  app.post("/servers/:id/revoke", { config: { allowWorkspaceAdmin: true } }, async (req, reply) => {
     const params = Params.safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: "invalid_request" });
     const { rowCount } = await pool.query(

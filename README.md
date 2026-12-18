@@ -238,17 +238,17 @@ Pour rattacher GitHub à un compte existant, connectez-vous d’abord à Vigil, 
 
 ## Partager un espace
 
-**Depuis le compte propriétaire**, ouvrez **Settings → Membres**, saisissez l’adresse e-mail du collègue et cliquez sur **Créer un lien d’invitation**. Cliquez sur **Copier le lien** et transmettez-le au destinataire. Il est valable sept jours, pour une seule acceptation. Remplacer le lien pour la même adresse désactive le précédent.
-
-![Section Membres des paramètres avec l’adresse du collègue et le bouton Créer un lien d’invitation.](docs/captures/inviter-un-collegue.png)
+**Depuis le compte propriétaire**, ouvrez **Paramètres → Membres**, saisissez l’adresse du collègue et choisissez son rôle. Cliquez sur **Inviter** pour envoyer un e-mail ou décochez **Envoyer par e-mail** pour créer un lien à partager vous-même. Si l’envoi échoue, copiez le lien affiché. Il est valable sept jours pour une seule acceptation. Une nouvelle invitation à la même adresse invalide le lien précédent.
 
 **Depuis le compte du collègue**, ouvrez le lien. Choisissez **Se connecter** ou **Créer un compte** avec l’adresse invitée. Si nécessaire, confirmez votre e-mail dans le même navigateur puis cliquez sur **Reprendre l’invitation**. Vérifiez l’adresse affichée et cliquez sur **Accepter l’invitation**.
 
 <img src="docs/captures/accepter-invitation.png" width="400" alt="Le destinataire retrouve son adresse e-mail sur la page Rejoindre un espace et peut accepter l’invitation.">
 
-Pour essayer les deux rôles sur le même PC, gardez le propriétaire connecté dans sa fenêtre habituelle et ouvrez le lien dans une fenêtre privée (sous Windows, **Ctrl + Maj + N** dans Chrome ou Edge). Si Vigil affiche « Vous avez envoyé cette invitation », vous êtes encore connecté avec le compte propriétaire.
+Pour essayer le partage sur le même PC, gardez le propriétaire connecté dans sa fenêtre habituelle et ouvrez le lien dans une fenêtre privée (sous Windows, **Ctrl + Maj + N** dans Chrome ou Edge). Si Vigil affiche « Vous avez envoyé cette invitation », vous êtes encore connecté avec le compte propriétaire.
 
-Après acceptation, le collègue voit les serveurs de l’espace partagé. Le sélecteur en haut du tableau de bord lui permet de revenir à **Mon espace**. Les membres peuvent gérer les serveurs, les règles et les expériences de l’espace actif. Dans **Settings → Membres**, le propriétaire peut annuler une invitation en attente ou retirer l’accès d’un membre.
+Après acceptation, le collègue voit les serveurs de l’espace partagé. Le sélecteur en haut du tableau de bord lui permet de revenir à **Mon espace**. Le rôle **Observateur** donne accès à la consultation. Un **Administrateur** peut aussi ajouter des serveurs, révoquer leurs clés, modifier les règles et gérer les essais. Seul le propriétaire peut supprimer les serveurs et gérer les membres. Dans **Paramètres → Membres**, il peut modifier un rôle, annuler une invitation ou retirer un accès.
+
+La migration 015 attribue le rôle Observateur aux membres et invitations existants.
 
 ## Vérifier le fonctionnement
 

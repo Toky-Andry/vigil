@@ -18,7 +18,7 @@ test("La suppression confirmée ferme les sessions et conserve les autres espace
     await admin.query("CREATE SCHEMA " + schema);
     await admin.query("SET search_path TO " + schema);
     for (const file of ["001_init", "002_indexes", "003_alerts", "004_auth", "005_workspaces", "006_email_verification",
-      "007_google_auth", "008_github_auth", "009_account_deletion"]) {
+      "007_google_auth", "008_github_auth", "009_account_deletion", "015_workspace_roles"]) {
       await admin.query(await readFile(new URL(`../../../infra/db/${file}.sql`, import.meta.url), "utf8"));
     }
     const url = new URL(connectionString);

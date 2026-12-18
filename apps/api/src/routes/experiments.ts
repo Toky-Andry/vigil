@@ -18,7 +18,7 @@ export async function experimentRoutes(app: FastifyInstance, options: { internal
     return rows;
   });
 
-  app.post("/experiments", async (req, reply) => {
+  app.post("/experiments", { config: { allowWorkspaceAdmin: true } }, async (req, reply) => {
     const parsed = Experiment.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_body" });
     const { server_id, scenario } = parsed.data;
@@ -51,7 +51,7 @@ export async function experimentRoutes(app: FastifyInstance, options: { internal
     }
   });
 
-  app.post("/experiments/:id/end", async (req, reply) => {
+  app.post("/experiments/:id/end", { config: { allowWorkspaceAdmin: true } }, async (req, reply) => {
     const params = z.object({ id: z.uuid() }).safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: "invalid_request" });
     const { rows } = await pool.query(

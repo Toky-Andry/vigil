@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspaceAccess } from "@/components/shell/workspace-switcher";
+
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Ban, Plus, Radio, Server, ServerOff, WifiOff } from "lucide-react";
@@ -32,6 +34,7 @@ function Stat({
 }
 
 export function ServersView() {
+  const { canEdit } = useWorkspaceAccess();
   const { servers, error, refresh } = useServers(true);
   const search = useSearchParams();
   const [adding, setAdding] = useState(search.get("add") === "1");
@@ -54,7 +57,7 @@ export function ServersView() {
             Disponibilité, charge et dernière mesure de chaque machine supervisée.
           </p>
         </div>
-        {!adding && (
+        {canEdit && !adding && (
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -74,7 +77,7 @@ export function ServersView() {
         </div>
       )}
 
-      {adding && <AddServerForm onClose={() => setAdding(false)} onCreated={refresh} />}
+      {canEdit && adding && <AddServerForm onClose={() => setAdding(false)} onCreated={refresh} />}
 
       <div className="mt-6">
         {error && (
@@ -89,7 +92,7 @@ export function ServersView() {
               <ServerOff size={18} aria-hidden="true" />
             </span>
             <p className="text-sm font-medium">Aucun serveur supervisé</p>
-            <p className="text-xs text-muted">Ajoutez un serveur pour commencer la collecte des mesures.</p>
+            {canEdit && <p className="text-xs text-muted">Ajoutez un serveur pour commencer la collecte des mesures.</p>}
           </div>
         )}
         {servers && servers.length > 0 && <ServerTable servers={servers} onChange={refresh} />}

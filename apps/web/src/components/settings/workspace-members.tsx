@@ -5,7 +5,11 @@ import { Copy, Users } from "lucide-react";
 import { fetchDashboard } from "@/lib/api";
 import { FALLBACK_POLL_MS, usePolling } from "@/hooks/use-polling";
 
-type Entry = { id: string; email: string };
+import { useWorkspaceAccess } from "@/components/shell/workspace-switcher";
+
+type Role = "viewer" | "admin";
+const labels = { viewer: "Observateur", admin: "Administrateur" };
+type Entry = { id: string; email: string; role: Role };
 type Roster = { members: Entry[]; invitations: Entry[] };
 
 async function loadMembers(signal: AbortSignal): Promise<Roster | "member"> {
@@ -27,6 +31,9 @@ function Avatar({ email }: { email: string }) {
 }
 
 export function WorkspaceMembers() {
+  const { role: currentRole } = useWorkspaceAccess();
+  const [role, setRole] = useState<Role>("viewer");
+  const [sendEmail, setSendEmail] = useState(true);
   const [revision, setRevision] = useState(0);
   const { data, error } = usePolling(loadMembers, FALLBACK_POLL_MS, revision);
   const [email, setEmail] = useState("");
@@ -43,11 +50,16 @@ export function WorkspaceMembers() {
     setMessage("");
     try {
       const res = await fetchDashboard("/api/v1/invitations", undefined, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, role, sendEmail }),
       });
+      if (res.status === 429) throw new Error("Limite d’invitations atteinte. Réessayez dans une heure.");
       if (!res.ok) throw new Error(res.status === 409 ? "Cette personne a déjà accès à l’espace." : "Impossible de créer l’invitation.");
-      setLink(window.location.origin + "/invite#" + (await res.json()).token);
-      setMessage("Lien valable sept jours. Transmettez-le à " + email + ".");
+      const result = await res.json();
+      setLink(window.location.origin + "/invite#" + result.token);
+      setMessage((result.delivery === "sent" ? "Invitation envoyée à " + email + ". "
+        : (result.delivery === "unavailable" ? "Envoi impossible. " : "") + "Transmettez le lien à " + email + ". ")
+        + "Lien valable sept jours.");
+      setRole("viewer");
       setEmail("");
       setRevision(value => value + 1);
     } catch (cause) {
@@ -73,6 +85,23 @@ export function WorkspaceMembers() {
     }
   }
 
+  async function changeRole(entry: Entry, next: Role) {
+    setBusy(true);
+    setLink("");
+    try {
+      const res = await fetchDashboard("/api/v1/members/" + entry.id, undefined, {
+        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ role: next }),
+      });
+      if (!res.ok) throw new Error();
+      setMessage(entry.email + " a maintenant le rôle " + labels[next] + ".");
+      setRevision(value => value + 1);
+    } catch {
+      setMessage("Impossible de modifier le rôle.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -92,7 +121,7 @@ export function WorkspaceMembers() {
             Membres
           </h2>
           <p className="mt-1 text-xs text-muted">
-            Les membres peuvent superviser les serveurs et modifier les règles de cet espace.
+            Les observateurs ont un accès en lecture seule. Les administrateurs peuvent ajouter des serveurs, révoquer leurs clés, modifier les règles et lancer des essais.
           </p>
         </div>
         {data && data !== "member" && (
@@ -106,7 +135,7 @@ export function WorkspaceMembers() {
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
 
         {data === "member" ? (
-          <p className="text-muted">Le propriétaire de cet espace gère les invitations.</p>
+          <p className="text-muted">{currentRole && currentRole !== "owner" && labels[currentRole] + " · "}Le propriétaire gère les invitations et les rôles.</p>
         ) : data ? (
           <>
             <form onSubmit={invite} className="flex flex-wrap items-end gap-2">
@@ -122,11 +151,22 @@ export function WorkspaceMembers() {
                   placeholder="prenom@exemple.com"
                 />
               </label>
+              <label className="text-xs text-muted">
+                Rôle
+                <select className={FIELD} value={role} disabled={busy} onChange={e => setRole(e.target.value as Role)}>
+                  <option value="viewer">Observateur</option>
+                  <option value="admin">Administrateur</option>
+                </select>
+              </label>
+              <label className="flex h-9 items-center gap-2 text-xs">
+                <input type="checkbox" checked={sendEmail} disabled={busy} onChange={e => setSendEmail(e.target.checked)} />
+                Envoyer par e-mail
+              </label>
               <button
                 disabled={busy}
                 className="inline-flex h-9 items-center gap-2 rounded-md bg-primary-strong px-3 text-xs font-semibold text-bg transition-[filter] hover:brightness-110 disabled:opacity-50"
               >
-                {replacesLink ? "Remplacer le lien" : "Créer un lien"}
+                {sendEmail ? "Inviter" : replacesLink ? "Remplacer le lien" : "Créer un lien"}
               </button>
             </form>
 
@@ -158,9 +198,17 @@ export function WorkspaceMembers() {
                 </h3>
                 <ul className="divide-y divide-border">
                   {data[kind].map(entry => (
-                    <li key={entry.id} className="flex items-center gap-3 py-2.5">
+                    <li key={entry.id} className="flex flex-wrap items-center gap-3 py-2.5">
                       <Avatar email={entry.email} />
-                      <span className="min-w-0 flex-1 truncate">{entry.email}</span>
+                      <span className="min-w-0 flex-1 basis-36 truncate">{entry.email}</span>
+                      {kind === "members" ? (
+                        <select aria-label={"Rôle de " + entry.email} disabled={busy} value={entry.role}
+                          className="rounded-md border border-border bg-bg p-2 text-xs"
+                          onChange={e => changeRole(entry, e.target.value as Role)}>
+                          <option value="viewer">Observateur</option>
+                          <option value="admin">Administrateur</option>
+                        </select>
+                      ) : <span className="text-xs text-muted">{labels[entry.role]}</span>}
                       <button className={ROW_ACTION} disabled={busy} onClick={() => remove(kind, entry)}>
                         {kind === "members" ? "Retirer" : "Annuler"}
                       </button>
