@@ -25,6 +25,7 @@ export const adminCredentials = loginCredentials.extend({ password: loginCredent
 declare module "fastify" {
   interface FastifyContextConfig {
     allowWorkspaceAdmin?: boolean;
+    ownNotificationPreferences?: boolean;
   }
   interface FastifyRequest {
     user: Session;
@@ -104,6 +105,7 @@ export async function requireUser(req: FastifyRequest, reply: FastifyReply): Pro
     return;
   }
   if (role !== "owner" && !["GET", "HEAD", "OPTIONS"].includes(req.method)
+      && !req.routeOptions.config.ownNotificationPreferences
       && !(role === "admin" && req.routeOptions.config.allowWorkspaceAdmin)) {
     await reply.code(403).send({ error: "insufficient_permissions" });
     return;

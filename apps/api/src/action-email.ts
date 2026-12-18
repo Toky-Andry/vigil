@@ -2,11 +2,13 @@ function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-export function actionEmail({ url, subject, title, intro, validity, safety, action, role }: {
+export function actionEmail({ url, subject, title, intro, validity, safety, action, role, incident }: {
   url: URL; subject: string; title: string; intro: string; validity: string; safety: string;
   action: string; role?: "admin" | "viewer";
+  incident?: { label: string; tone: "critical" | "warning" | "resolved" | "info" };
 }) {
   const link = escapeHtml(url.href);
+  const tones = { critical: "#b42318", warning: "#92400e", resolved: "#047857", info: "#2053bf" };
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(subject)}</title></head>
@@ -17,6 +19,7 @@ export function actionEmail({ url, subject, title, intro, validity, safety, acti
 <tr><td bgcolor="#151b28" style="padding:21px 26px;border-radius:16px 16px 0 0;color:#ffffff;font-size:20px;font-weight:bold">
 <span style="color:#adc6ff;font-size:24px">V</span>&nbsp; Vigil${role ? ' <span style="font-size:13px;color:#adc6ff">&nbsp; &#9993;&nbsp; Invitation</span>' : ""}</td></tr>
 <tr><td style="padding:28px 26px;font-size:15px;line-height:1.6">
+${incident ? `<p style="margin:0 0 12px;font-size:13px;font-weight:bold;color:${tones[incident.tone]}">&#9679;&nbsp; ${escapeHtml(incident.label)}</p>` : ""}
 <h1 style="margin:0 0 12px;color:#151b28;font-size:23px;line-height:1.25">${escapeHtml(title)}</h1>
 <p style="margin:0;overflow-wrap:anywhere;word-break:break-word">${escapeHtml(intro)}</p>
 ${role ? `<div style="margin-top:20px;background:#eef3ff;border-radius:10px;padding:14px 16px;color:#223960">

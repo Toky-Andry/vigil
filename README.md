@@ -240,7 +240,7 @@ Pour rattacher GitHub à un compte existant, connectez-vous d’abord à Vigil, 
 
 **Depuis le compte propriétaire**, ouvrez **Paramètres → Membres**, saisissez l’adresse du collègue et choisissez son rôle. Cliquez sur **Inviter** pour envoyer un e-mail ou décochez **Envoyer par e-mail** pour créer un lien à partager vous-même. Si l’envoi échoue, copiez le lien affiché. Il est valable sept jours pour une seule acceptation. Une nouvelle invitation à la même adresse invalide le lien précédent.
 
-**Depuis le compte du collègue**, ouvrez le lien. Choisissez **Se connecter** ou **Créer un compte** avec l’adresse invitée. Si nécessaire, confirmez votre e-mail dans le même navigateur puis cliquez sur **Reprendre l’invitation**. Vérifiez l’adresse affichée et cliquez sur **Accepter l’invitation**.
+**Depuis le compte du collègue**, ouvrez le lien. Choisissez **Se connecter** ou **Créer un compte** avec l’adresse invitée. Si nécessaire, confirmez votre e-mail dans le même navigateur puis cliquez sur **Reprendre l’invitation**. Vérifiez l’adresse et le rôle affichés puis cliquez sur **Accepter l’invitation**.
 
 <img src="docs/captures/accepter-invitation.png" width="400" alt="Le destinataire retrouve son adresse e-mail sur la page Rejoindre un espace et peut accepter l’invitation.">
 
@@ -249,6 +249,12 @@ Pour essayer le partage sur le même PC, gardez le propriétaire connecté dans 
 Après acceptation, le collègue voit les serveurs de l’espace partagé. Le sélecteur en haut du tableau de bord lui permet de revenir à **Mon espace**. Le rôle **Observateur** donne accès à la consultation. Un **Administrateur** peut aussi ajouter des serveurs, révoquer leurs clés, modifier les règles et gérer les essais. Seul le propriétaire peut supprimer les serveurs et gérer les membres. Dans **Paramètres → Membres**, il peut modifier un rôle, annuler une invitation ou retirer un accès.
 
 La migration 015 attribue le rôle Observateur aux membres et invitations existants.
+
+### Notifications d’incident par e-mail
+
+Dans **Paramètres → Notifications par e-mail**, sélectionnez **Critiques uniquement** ou **Tous les incidents**, choisissez si vous souhaitez recevoir la résolution, puis enregistrez. Par défaut, aucun envoi. Chaque compte règle ses préférences par espace, y compris en lecture seule. Seule son adresse vérifiée peut recevoir les messages. La désactivation ou le retrait d’un membre supprime ses envois en attente.
+
+La migration 016 ajoute une file PostgreSQL. Vigil regroupe les ouvertures identiques (serveur, méthode, métrique et gravité) pendant 15 minutes. Le traitement s’exécute toutes les 10 secondes quand l’API tourne. Il tente jusqu’à trois envois espacés de deux minutes et ignore les événements vieux de plus d’une heure. Si un incident est déjà résolu au premier traitement, seul le récapitulatif de résolution est éligible. La mise en veille et les quotas du fournisseur peuvent retarder ou empêcher un envoi.
 
 ## Vérifier le fonctionnement
 

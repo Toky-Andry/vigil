@@ -3,6 +3,21 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { fetchCurrentUser, type CurrentUser } from "@/lib/auth-api";
+import { API_URL } from "@/lib/api";
+import { selectWorkspace } from "@/lib/workspace-selection";
+
+// Only select a workspace from an incident link after checking this session's memberships.
+async function selectIncidentWorkspace(signal: AbortSignal) {
+  if (!/^\/incidents\/[a-f0-9-]{36}$/.test(location.pathname)) return;
+  const target = new URLSearchParams(location.search).get("workspace");
+  if (!target) return;
+  const response = await fetch(API_URL + "/api/v1/workspaces", { credentials: "include", cache: "no-store", signal });
+  if (!response.ok) throw new Error("Espaces indisponibles");
+  const { spaces, personal } = await response.json();
+  if (!signal.aborted && spaces.some((space: { id: string }) => space.id === target)) {
+    selectWorkspace(personal === target ? null : target);
+  }
+}
 
 type Session = CurrentUser | "checking" | "unavailable";
 const SessionContext = createContext<{ session: Session; retry: () => void } | null>(null);
@@ -15,11 +30,14 @@ export function AuthGate({ children }: { children: (user: CurrentUser | null) =>
   useEffect(() => {
     const controller = new AbortController();
     fetchCurrentUser(controller.signal)
-      .then((current) => {
+      .then(async (current) => {
         if (controller.signal.aborted) return;
         if (!current) router.replace("/login");
         else if (!current.emailVerified) router.replace("/verify-email");
-        else setSession(current);
+        else {
+          await selectIncidentWorkspace(controller.signal);
+          if (!controller.signal.aborted) setSession(current);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setSession("unavailable");

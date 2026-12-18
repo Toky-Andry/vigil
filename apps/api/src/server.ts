@@ -3,6 +3,7 @@ import { startDetector } from "./detector.js";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 import { startAlertEngine } from "./alerts/scheduler.js";
+import { startNotifications } from "./alerts/notifications.js";
 import { config, corsOrigins } from "./config.js";
 import { pool } from "./db.js";
 import { incidentRoutes } from "./routes/incidents.js";
@@ -95,10 +96,12 @@ if (config.VIGIL_GOOGLE_CLIENT_ID || config.VIGIL_GITHUB_CLIENT_ID) {
   await pool.query("SELECT provider, state_hash FROM oauth_signins LIMIT 0");
 }
 const stopAlerts = startAlertEngine(app.log);
+const stopNotifications = startNotifications(() => app.log.warn("Échec du traitement des notifications par e-mail"));
 
 const close = async () => {
   detector?.stop();
   stopAlerts();
+  stopNotifications();
   await app.close();
   await pool.end();
   process.exit(0);

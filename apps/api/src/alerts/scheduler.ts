@@ -12,6 +12,9 @@ type Logger = { error: (err: unknown, msg: string) => void; info?: (obj: unknown
 async function purgeOldMetrics(log: Logger): Promise<void> {
   try {
     const days = config.VIGIL_METRICS_RETENTION_DAYS;
+    await pool.query(`DELETE FROM incident_emails e USING incidents i
+      WHERE e.incident_id=i.id AND coalesce(i.resolved_at, i.detected_at) < now()-interval '1 day'
+        AND (i.status='resolved' OR NOT e.opened_sent)`);
     const { rowCount } = await pool.query(
       "DELETE FROM metrics WHERE ts < now() - make_interval(days => $1)",
       [days],

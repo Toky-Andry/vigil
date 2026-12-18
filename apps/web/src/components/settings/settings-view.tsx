@@ -7,6 +7,7 @@ import Link from "next/link";
 import { OAuthActions } from "@/components/auth/oauth-actions";
 import { AccountDeletion } from "./account-deletion";
 import { WorkspaceMembers } from "./workspace-members";
+import { NotificationPreferences } from "./notification-preferences";
 import {
   BellRing,
   Check,
@@ -274,6 +275,7 @@ export function SettingsView() {
         </div>
       </section>
 
+      <NotificationPreferences />
       <WorkspaceMembers />
 
       <section className={CARD}>

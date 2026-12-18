@@ -22,6 +22,29 @@ const RuleEdit = z.strictObject({
 });
 
 export async function settingsRoutes(app: FastifyInstance) {
+  const preference = z.strictObject({ mode: z.enum(["off", "critical", "all"]), recovery: z.boolean() });
+  app.get("/settings/notifications", async req => {
+    const { rows } = await pool.query(
+      "SELECT mode,recovery FROM incident_subscriptions WHERE workspace_id=$1 AND user_id=$2",
+      [req.workspaceId, req.user.id],
+    );
+    return { email: req.user.email, ...(rows[0] ?? { mode: "off", recovery: true }) };
+  });
+
+  app.put("/settings/notifications", { config: { ownNotificationPreferences: true } }, async (req, reply) => {
+    const parsed = preference.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_preferences" });
+    const ids = [req.workspaceId, req.user.id];
+    if (parsed.data.mode === "off") {
+      await pool.query("DELETE FROM incident_subscriptions WHERE workspace_id=$1 AND user_id=$2", ids);
+    } else {
+      await pool.query(`INSERT INTO incident_subscriptions(workspace_id,user_id,mode,recovery) VALUES ($1,$2,$3,$4)
+        ON CONFLICT (workspace_id,user_id) DO UPDATE SET mode=excluded.mode,recovery=excluded.recovery`,
+        [...ids, parsed.data.mode, parsed.data.recovery]);
+    }
+    return { email: req.user.email, ...parsed.data };
+  });
+
   app.get("/settings/alert-rules", async (req) => {
     const { rows } = await pool.query<AlertRuleRow>(
       `SELECT id, name, metric, operator, threshold, duration_s, severity, xmin::text AS revision
