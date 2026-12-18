@@ -17,12 +17,12 @@ smtpUrl?.searchParams.set("socketTimeout", "10000");
 if (!development && smtpUrl?.protocol === "smtp:") smtpUrl.searchParams.set("requireTLS", "true");
 const transport = smtpUrl ? nodemailer.createTransport(smtpUrl.toString()) : undefined;
 
-export async function sendMail(to: string, subject: string, text: string) {
+export async function sendMail(to: string, subject: string, text: string, html?: string) {
   if (brevoKey && sender) {
     const response = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": brevoKey, "content-type": "application/json" },
-      body: JSON.stringify({ sender: { name: "Vigil", email: sender }, to: [{ email: to }], subject, textContent: text }),
+      body: JSON.stringify({ sender: { name: "Vigil", email: sender }, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
@@ -31,5 +31,5 @@ export async function sendMail(to: string, subject: string, text: string) {
     return;
   }
   if (!transport || !sender) throw new Error("Mail delivery is not configured");
-  await transport.sendMail({ from: sender, to, subject, text });
+  await transport.sendMail({ from: sender, to, subject, text, html });
 }
