@@ -75,7 +75,7 @@ def fit_iforest(state: ServerState) -> None:
         n_estimators=150,
         contamination=IF_CONTAMINATION,
         random_state=42,
-        n_jobs=-1,
+        n_jobs=1,
     )
     model.fit(data)
     state.model = model
@@ -124,7 +124,7 @@ async def process_row(client: httpx.AsyncClient, row: dict[str, Any], detect: bo
                 frozen_metrics.add(metric)
             state.ewma_bad[metric] = state.ewma_bad.get(metric, 0) + 1 if anomalous else 0
             state.ewma_good[metric] = 0 if anomalous else state.ewma_good.get(metric, 0) + 1
-            if state.ewma_bad[metric] == 1 and metric not in state.ewma_active:
+            if state.ewma_bad[metric] >= 1 and metric not in state.ewma_active:
                 await post_json(
                     client,
                     "anomalies",
@@ -140,7 +140,7 @@ async def process_row(client: httpx.AsyncClient, row: dict[str, Any], detect: bo
                     },
                 )
                 state.ewma_active.add(metric)
-            if state.ewma_good[metric] == 3 and metric in state.ewma_active:
+            if state.ewma_good[metric] >= 3 and metric in state.ewma_active:
                 await post_json(client, "anomalies/resolve", {
                     "server_id": server_id, "method": "ewma", "metric": metric,
                 })
@@ -151,7 +151,7 @@ async def process_row(client: httpx.AsyncClient, row: dict[str, Any], detect: bo
             row_anomalous = row_anomalous or anomalous
             state.iforest_bad = state.iforest_bad + 1 if anomalous else 0
             state.iforest_good = 0 if anomalous else state.iforest_good + 1
-            if state.iforest_bad == 1 and not state.iforest_active:
+            if state.iforest_bad >= 1 and not state.iforest_active:
                 await post_json(client, "anomalies", {
                     "server_id": server_id,
                     "method": "iforest",
@@ -160,7 +160,7 @@ async def process_row(client: httpx.AsyncClient, row: dict[str, Any], detect: bo
                     "message": "Isolation Forest : combinaison de métriques inhabituelle détectée",
                 })
                 state.iforest_active = True
-            if state.iforest_good == 5 and state.iforest_active:
+            if state.iforest_good >= 5 and state.iforest_active:
                 await post_json(client, "anomalies/resolve", {
                     "server_id": server_id, "method": "iforest", "metric": "system",
                 })
@@ -184,11 +184,11 @@ async def run() -> None:
         raise RuntimeError("VIGIL_INTERNAL_TOKEN doit contenir au moins 32 caractères")
     headers = {"x-vigil-internal-token": token}
     timeout = httpx.Timeout(10.0, connect=5.0)
-    async with httpx.AsyncClient(headers=headers, timeout=timeout) as client:
+    async with httpx.AsyncClient(headers=headers, timeout=timeout, trust_env=False) as client:
         # Use a bounded recent history for warm-up; historical anomalies are not replayed.
         start = datetime.now(timezone.utc) - timedelta(days=HISTORY_DAYS)
         response = await client.get(
-            f"{API_URL}/internal/v1/metrics", params={"since": start.isoformat()}
+            f"{API_URL}/internal/v1/metrics", params={"since": start.isoformat(), "limit": 2000}
         )
         response.raise_for_status()
         for row in response.json():
@@ -196,13 +196,23 @@ async def run() -> None:
         for state in states.values():
             fit_iforest(state)
         log.info("Historique chargé pour %d serveur(s)", len(states))
+        del response
+        active = await client.get(f"{API_URL}/internal/v1/anomalies/active")
+        active.raise_for_status()
+        for incident in active.json():
+            state = states.setdefault(incident["server_id"], ServerState())
+            if incident["method"] == "ewma":
+                state.ewma_active.add(incident["metric"])
+            elif incident["method"] == "iforest":
+                state.iforest_active = True
 
         watermark = max((s.last_ts for s in states.values() if s.last_ts), default=start.isoformat())
         while True:
             try:
                 response = await client.get(
                     f"{API_URL}/internal/v1/metrics",
-                    params={"since": (datetime.fromisoformat(watermark) - timedelta(seconds=30)).isoformat()},
+                    params={"since": (datetime.fromisoformat(watermark) - timedelta(seconds=30)).isoformat(),
+                            "limit": 2000},
                 )
                 response.raise_for_status()
                 rows = response.json()
@@ -213,6 +223,8 @@ async def run() -> None:
                         continue
                     await process_row(client, row, detect=True)
                     watermark = max(watermark, row["ts"])
+                if os.getenv("VIGIL_REPORT_CYCLES") == "1":
+                    print("cycle-ok", flush=True)
                 await asyncio.sleep(POLL_SECONDS)
             except asyncio.CancelledError:
                 raise

@@ -1,6 +1,3 @@
 fastapi>=0.115,<1
-httpx>=0.27,<1
-python-dotenv>=1,<2
-numpy>=2.0,<3
-scikit-learn>=1.5,<2
+-r requirements-detector.txt
 uvicorn[standard]>=0.30,<1

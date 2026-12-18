@@ -2,6 +2,14 @@
 
 Service Python qui lit les métriques depuis l'API Vigil, entraîne deux détecteurs par serveur et renvoie les incidents à l'API. Il n'accède pas directement à PostgreSQL.
 
+## Sur Render
+
+Dans le conteneur de l’API, `RENDER=true` lance un processus Python après l’ouverture du port HTTP. Il utilise le jeton interne sur la boucle locale et un seul fil de calcul. Ne lancez pas un second détecteur sur la même API. Pour désactiver le processus, définissez `VIGIL_EMBEDDED_DETECTOR=false` puis redéployez.
+
+Le champ `detector` de `/health` indique `running` après un cycle complet réussi dans les 60 dernières secondes et `pending` pendant le démarrage ou en cas de retard. Un processus qui quitte est relancé après 30 secondes. La disponibilité de l’API reste indépendante.
+
+En veille, la détection s’interrompt. Au réveil, les modèles sont reconstruits à partir des 2 000 dernières mesures par serveur sur sept jours et les incidents ouverts sont repris. Les mesures historiques servent à l’apprentissage sans déclencher d’alertes rétroactives. EWMA nécessite 30 mesures et Isolation Forest au moins 100 mesures d’apprentissage. Le service convient à une démonstration sur quelques machines. La mémoire consommée augmente avec le nombre de serveurs.
+
 ## Installation locale (PowerShell)
 
 Depuis `D:\dev\vigil` :

@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { startDetector } from "./detector.js";
 import cors from "@fastify/cors";
 import websocket from "@fastify/websocket";
 import { startAlertEngine } from "./alerts/scheduler.js";
@@ -58,10 +59,11 @@ app.addHook("onSend", async (_req, reply, payload) => {
   return payload;
 });
 
+let detector: ReturnType<typeof startDetector> | undefined;
 app.get("/health", async (_req, reply) => {
   try {
     await pool.query("SELECT 1");
-    return { status: "ok" };
+    return { status: "ok", detector: detector?.status() };
   } catch {
     return reply.code(503).send({ status: "db_unavailable" });
   }
@@ -95,6 +97,7 @@ if (config.VIGIL_GOOGLE_CLIENT_ID || config.VIGIL_GITHUB_CLIENT_ID) {
 const stopAlerts = startAlertEngine(app.log);
 
 const close = async () => {
+  detector?.stop();
   stopAlerts();
   await app.close();
   await pool.end();
@@ -104,3 +107,6 @@ process.on("SIGINT", close);
 process.on("SIGTERM", close);
 
 await app.listen({ port: config.PORT, host: config.HOST });
+if (process.env.RENDER === "true" && process.env.VIGIL_EMBEDDED_DETECTOR !== "false") {
+  detector = startDetector(app.log);
+}

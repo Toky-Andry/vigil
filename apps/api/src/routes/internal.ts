@@ -15,7 +15,10 @@ const Anomaly = z.object({
   severity: z.enum(["warning", "critical"]).default("warning"),
   message: z.string().min(1).max(500),
 });
-const Since = z.object({ since: z.coerce.date().optional() });
+const Since = z.object({
+  since: z.coerce.date().optional(),
+  limit: z.coerce.number().int().min(1).max(100000).default(100000),
+});
 
 function authorized(header: unknown): boolean {
   const expected = config.VIGIL_INTERNAL_TOKEN;
@@ -52,9 +55,16 @@ export async function internalRoutes(app: FastifyInstance) {
        ) ranked
        WHERE rn <= $2
        ORDER BY ts DESC`,
-      [since, 100000],
+      [since, query.data.limit],
     );
     return rows.reverse();
+  });
+
+  app.get("/anomalies/active", async () => {
+    const { rows } = await pool.query(
+      "SELECT server_id, method, metric FROM incidents WHERE status <> 'resolved' AND method IN ('ewma','iforest')",
+    );
+    return rows;
   });
 
   app.post("/anomalies", async (req, reply) => {

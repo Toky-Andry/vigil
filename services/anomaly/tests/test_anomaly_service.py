@@ -79,6 +79,22 @@ class FakeClient:
 
 
 class StreamingDetectionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_retry_when_incident_write_fails(self):
+        state = ServerState()
+        for index in range(40):
+            update_ewma(state, metric_row(index))
+        spike = metric_row(41, 95)
+        anomaly_service.states.clear()
+        anomaly_service.states[spike["server_id"]] = state
+        client = FakeClient()
+        from unittest.mock import AsyncMock, patch
+        with patch.object(client, "post", AsyncMock(side_effect=TimeoutError)):
+            with self.assertRaises(TimeoutError):
+                await anomaly_service.process_row(client, spike, detect=True)
+        await anomaly_service.process_row(client, spike, detect=True)
+        self.assertEqual(client.calls[0][1]["method"], "ewma")
+        self.assertIn("cpu_pct", state.ewma_active)
+
     async def test_ewma_stays_open_during_sustained_spike_then_resolves(self):
         server_id = "00000000-0000-0000-0000-000000000001"
         baseline = [metric_row(i) for i in range(120)]

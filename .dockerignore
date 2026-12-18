@@ -7,6 +7,11 @@ report
 apps/web
 apps/agent
 services
+!services/anomaly
+services/anomaly/*
+!services/anomaly/anomaly_service.py
+!services/anomaly/local_config.py
+!services/anomaly/requirements-detector.txt
 **/node_modules
 **/.next
 **/.venv
