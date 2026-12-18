@@ -63,7 +63,8 @@ export async function serverRoutes(app: FastifyInstance) {
       SELECT ${SERVER_FIELDS},
              m.ts AS metric_ts, m.cpu_pct, m.ram_pct, m.disk_pct, m.load1,
              m.net_rx_bps, m.net_tx_bps, coalesce(priority.total, 0) AS open_incidents,
-             priority.id AS incident_id, priority.severity, priority.message
+             priority.id AS incident_id, priority.severity, priority.message,
+             ARRAY(SELECT cpu_pct FROM metrics WHERE server_id=s.id ORDER BY ts DESC LIMIT 24) AS cpu_history
       FROM servers s
       LEFT JOIN LATERAL (
         SELECT * FROM metrics WHERE server_id = s.id ORDER BY ts DESC LIMIT 1
@@ -88,6 +89,7 @@ export async function serverRoutes(app: FastifyInstance) {
       revoked_at: r.revoked_at,
       last_seen_at: r.last_seen_at,
       open_incidents: r.open_incidents,
+      cpu_history: r.cpu_history.reverse(),
       priority_incident: r.incident_id
         ? { id: r.incident_id, severity: r.severity, message: r.message }
         : null,

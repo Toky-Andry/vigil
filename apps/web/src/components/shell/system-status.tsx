@@ -1,19 +1,17 @@
 import { CircleAlert, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
-import type { Incident } from "@/lib/incidents-api";
-
-type Props = { incidents: Incident[] | null; apiDown: boolean };
+import { useNotifications } from "./notification-center";
 
 type Status = { label: string; tone: "ok" | "warn" | "danger" | "idle" };
 
-function describe({ incidents, apiDown }: Props): Status {
-  if (apiDown) return { label: "API injoignable", tone: "danger" };
-  if (!incidents) return { label: "Synchronisation", tone: "idle" };
-  if (incidents.some((incident) => incident.severity === "critical")) {
+function describe({ data, error }: ReturnType<typeof useNotifications>): Status {
+  if (error) return { label: "Synchronisation interrompue", tone: "danger" };
+  if (!data) return { label: "Synchronisation", tone: "idle" };
+  if (data.critical_count) {
     return { label: "Incident critique", tone: "danger" };
   }
-  if (incidents.length > 0) {
-    const plural = incidents.length > 1 ? "s" : "";
-    return { label: `${incidents.length} alerte${plural}`, tone: "warn" };
+  if (data.open_count > 0) {
+    const plural = data.open_count > 1 ? "s" : "";
+    return { label: `${data.open_count} alerte${plural}`, tone: "warn" };
   }
   return { label: "API opérationnelle", tone: "ok" };
 }
@@ -25,8 +23,8 @@ const TONES = {
   danger: { Icon: CircleAlert, icon: "text-danger", text: "text-danger" },
 } as const;
 
-export function SystemStatus(props: Props) {
-  const { label, tone } = describe(props);
+export function SystemStatus() {
+  const { label, tone } = describe(useNotifications());
   const style = TONES[tone];
 
   return (

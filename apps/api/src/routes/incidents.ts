@@ -8,6 +8,25 @@ const Query = z.object({
 });
 
 export async function incidentRoutes(app: FastifyInstance) {
+  app.get("/notifications", async req => {
+    // Keep open counts independent of the finite activity window.
+    const { rows: [feed] } = await pool.query(`
+      SELECT count(*)::int AS open_count,
+             count(*) FILTER (WHERE i.severity='critical')::int AS critical_count,
+             ARRAY(
+               SELECT row_to_json(event) FROM (
+                 SELECT j.id, j.server_id, t.name AS server_name, j.method, j.metric, j.severity,
+                        j.status, j.message, j.detected_at, j.resolved_at
+                 FROM incidents j JOIN servers t ON t.id=j.server_id
+                 WHERE t.workspace_id=$1
+                 ORDER BY coalesce(j.resolved_at,j.detected_at) DESC,j.id DESC LIMIT 20
+               ) event
+             ) AS items
+      FROM incidents i JOIN servers s ON s.id=i.server_id
+      WHERE s.workspace_id=$1 AND i.status <> 'resolved'`, [req.workspaceId]);
+    return { workspace: req.workspaceId, ...feed };
+  });
+
   app.get("/incidents", async (req, reply) => {
     const q = Query.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ error: "invalid_request" });

@@ -39,6 +39,7 @@ type ServerInfo = {
 };
 
 export type ServerSummary = ServerInfo & {
+  cpu_history?: (number | null)[];
   latest: Latest | null;
   open_incidents: number;
   priority_incident: Pick<Incident, "id" | "severity" | "message"> | null;

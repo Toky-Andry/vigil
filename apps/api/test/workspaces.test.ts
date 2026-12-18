@@ -88,6 +88,13 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     assert.equal((await remove("/servers/" + server.id, bob)).statusCode, 404);
     assert.equal((await post("/servers/" + server.id + "/revoke", bob, {})).statusCode, 404);
     assert.deepEqual((await get("/incidents", bob)).json(), []);
+    assert.deepEqual((await get("/notifications", bob)).json().items, []);
+    assert.equal((await get("/notifications", shared)).statusCode, 403);
+    const initialFeed = (await get("/notifications", alice)).json();
+    assert.equal(initialFeed.critical_count, 1);
+    assert.equal(initialFeed.open_count, 1);
+    assert.equal(initialFeed.items[0].id, incident.id);
+    assert.deepEqual((await get("/servers", alice)).json()[0].cpu_history, [42]);
     assert.equal((await get("/incidents/" + incident.id, bob)).statusCode, 404);
     assert.equal((await get("/evaluations/summary", bob)).json().experiment_count, 0);
     const active = await post("/experiments", alice, { server_id: server.id, scenario: "cpu" });
@@ -201,6 +208,11 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await resolveIncident(server.id, "heartbeat", null);
     assert.equal(await sendNextNotification(mailer), true);
     assert.match(mails.pop()!, /résolu/);
+    const feed = (await get("/notifications", shared)).json();
+    assert.equal(feed.workspace, owner.id);
+    assert.equal(feed.items[0].status, "resolved");
+    assert.ok(feed.items[0].resolved_at);
+    assert.equal(feed.open_count, feed.items.filter((item: { status: string }) => item.status !== "resolved").length);
     await openIncident(spike);
     assert.equal(await sendNextNotification(mailer), false);
     await subscribe({ mode: "all", recovery: true });
