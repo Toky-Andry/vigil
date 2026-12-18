@@ -6,6 +6,7 @@ import { pool } from "../db.js";
 import { notifyMemberRemoved } from "../events/bus.js";
 import { config } from "../config.js";
 import { sendMail } from "../mail.js";
+import { actionEmail } from "../action-email.js";
 import { checkRateLimit } from "../rate-limit.js";
 
 const Id = z.object({ id: z.uuid() });
@@ -20,7 +21,7 @@ async function checkRecipient(req: FastifyRequest<LinkRequest>, reply: FastifyRe
   const body = InvitationLink.safeParse(req.body);
   if (!body.success) return reply.code(400).send({ error: "invalid_invitation" });
   const { rows: [invite] } = await pool.query(
-    `SELECT email, workspace_id, expires_at <= now() AS expired, email = lower($2) AS matches
+    `SELECT email, workspace_id, role, expires_at <= now() AS expired, email = lower($2) AS matches
      FROM workspace_invitations WHERE token_hash=$1`, [tokenHash(body.data.token), req.user.email],
   );
   if (!invite) return reply.code(404).send({ error: "invitation_unavailable" });
@@ -32,6 +33,7 @@ async function checkRecipient(req: FastifyRequest<LinkRequest>, reply: FastifyRe
       ...(invite.workspace_id === req.user.id ? { recipient_email: invite.email } : {}),
     });
   }
+  return invite;
 }
 
 export async function workspaceRoutes(app: FastifyInstance, options: { mailer?: typeof sendMail }) {
@@ -44,11 +46,15 @@ export async function workspaceRoutes(app: FastifyInstance, options: { mailer?: 
     return { active: req.workspaceId, personal: req.user.id, spaces: rows };
   });
 
-  app.post<LinkRequest>("/invitations/check", { preHandler: checkRecipient }, async (req) => ({
-    account_email: req.user.email,
-  }));
+  app.post<LinkRequest>("/invitations/check", async (req, reply) => {
+    const invite = await checkRecipient(req, reply);
+    if (reply.sent) return;
+    return { account_email: req.user.email, role: invite.role };
+  });
 
-  app.post<LinkRequest>("/invitations/accept", { preHandler: checkRecipient }, async (req, reply) => {
+  app.post<LinkRequest>("/invitations/accept", async (req, reply) => {
+    await checkRecipient(req, reply);
+    if (reply.sent) return;
     const { rows } = await pool.query(
       `WITH accepted AS (
          DELETE FROM workspace_invitations WHERE token_hash=$1 AND email=lower($2) AND expires_at>now()
@@ -107,8 +113,14 @@ export async function workspaceRoutes(app: FastifyInstance, options: { mailer?: 
         link.hash = token;
         const label = role === "admin" ? "administrateur" : "observateur";
         try {
-          await (options.mailer ?? sendMail)(email, "Invitation à rejoindre un espace Vigil",
-            `${req.user.email} vous invite à rejoindre son espace Vigil en tant qu’${label}.\n\n${link.href}\n\nCe lien est valable sept jours. Connectez-vous avec l’adresse invitée. Si vous ne connaissez pas cette personne, ignorez ce message.`);
+          const subject = "Invitation à rejoindre un espace Vigil";
+          const intro = `${req.user.email} vous invite à rejoindre son espace Vigil.`;
+          const validity = "Ce lien est valable sept jours. Connectez-vous avec l’adresse qui a reçu cette invitation.";
+          const safety = "Si vous ne connaissez pas cette personne, ignorez ce message.";
+          const html = actionEmail({ url: link, subject, title: "Rejoignez un espace Vigil", intro,
+            validity, safety, action: "Voir l’invitation", role });
+          await (options.mailer ?? sendMail)(email, subject,
+            `${intro} Vous aurez le rôle d’${label}.\n\n${link.href}\n\n${validity}\n\n${safety}`, html);
           delivery = "sent";
         } catch {
           delivery = "unavailable";

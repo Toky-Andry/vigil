@@ -38,6 +38,7 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await pool.query("UPDATE users SET email_verified_at=now() WHERE id=$1", [owner.id]);
 
     let message = "";
+    let invitationHtml = "";
     const deliveries = new Map<string, string>();
     await app.register(websocket);
     await app.register((await import("../src/routes/auth.js")).authRoutes, { sendVerification: async (to: string, token: string) => {
@@ -47,7 +48,8 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await app.register(async d => {
       d.addHook("onRequest", requireUser);
       await d.register((await import("../src/routes/workspaces.js")).workspaceRoutes, {
-        mailer: async (_to: string, _subject: string, body: string) => {
+        mailer: async (_to: string, _subject: string, body: string, html?: string) => {
+          invitationHtml = html ?? "";
           if (body.includes("administrateur")) throw new Error("offline");
           message = body;
         },
@@ -118,6 +120,7 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
       return { token: res.json().token };
     };
     const cancelled = await invite("admin");
+    assert.match(invitationHtml, /Administrateur/);
     const listing = (await get("/members", alice)).json();
     assert.equal(listing.invitations.length, 1);
     assert.equal((await remove("/invitations/" + listing.invitations[0].id, alice)).statusCode, 204);
@@ -136,6 +139,9 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     await expectLinkError(expired, bob, 410, "invitation_expired");
     const token = await invite("viewer");
     assert.ok(message.includes("/invite#" + token.token));
+    assert.match(invitationHtml, /Observateur/);
+    assert.match(invitationHtml, /Voir l’invitation/);
+    assert.equal(invitationHtml.split("/invite#" + token.token + '"').length, 3);
     await expectLinkError(expired, bob, 404, "invitation_unavailable"); // Superseded by the new link.
     await expectLinkError(token, alice, 403, "invitation_account_mismatch");
     assert.equal((await post(check, alice, token)).json().recipient_email, email);
@@ -144,8 +150,8 @@ test("Migration, inscription, isolation et cycle complet d’une invitation", as
     assert.equal(mismatch.statusCode, 403);
     assert.equal(mismatch.json().recipient_email, undefined);
     assert.equal((await app.inject({ method: "POST", url: check, payload: token })).statusCode, 401);
-    assert.deepEqual((await post(check, bob, token)).json(), { account_email: email });
-    assert.deepEqual((await post(check, bob, token)).json(), { account_email: email });
+    assert.deepEqual((await post(check, bob, token)).json(), { account_email: email, role: "viewer" });
+    assert.deepEqual((await post(check, bob, token)).json(), { account_email: email, role: "viewer" });
     assert.equal((await get(metrics, shared)).statusCode, 403);
     const joined = await post(accept, bob, token);
     assert.equal(joined.statusCode, 200, joined.body);

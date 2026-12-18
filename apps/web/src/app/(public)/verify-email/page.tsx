@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CircleAlert, Clock3, LoaderCircle, LockKeyhole, MailCheck, MailOpen, MonitorCheck, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, CircleAlert, Clock3, LoaderCircle, MailCheck, MailOpen, MonitorCheck, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { VigilLogo } from "@/components/icons/vigil-logo";
+import { AccessCard, primary } from "@/components/auth/access-card";
 import { confirmEmail, fetchCurrentUser, logout, resendVerification, type CurrentUser } from "@/lib/auth-api";
 import { isInvitationHash, useUrlHash } from "@/lib/invitation-hash";
 import { selectWorkspace } from "@/lib/workspace-selection";
@@ -12,7 +12,6 @@ type Account = CurrentUser | "loading" | "unavailable" | null;
 type Notice = { kind: "success" | "error"; text: string };
 
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 text-sm text-muted hover:text-text disabled:opacity-60";
-const primary = "flex w-full min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-bg hover:brightness-110 disabled:opacity-60";
 
 export default function VerifyEmailPage() {
   const hash = useUrlHash();
@@ -94,55 +93,32 @@ export default function VerifyEmailPage() {
     : token ? "Confirmez votre adresse" : "Consultez vos e-mails";
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-bg bg-[radial-gradient(ellipse_at_top,#192943,transparent_65%)] px-4 py-8 text-sm text-text">
-      <section aria-labelledby="verify-title" className="w-full min-w-0 max-w-md overflow-hidden rounded-2xl border border-white/15 bg-[#151b28] shadow-2xl shadow-black/30">
-        <header className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-          <Link href="/" className="inline-flex font-semibold text-primary"><VigilLogo size={22} /></Link>
-          <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-widest text-muted uppercase">
-            <LockKeyhole size={13} aria-hidden /> Sécurité du compte
-          </span>
-        </header>
-        <div className="px-5 pt-7 pb-8 text-center sm:px-9">
-          <div aria-hidden className={`relative mb-5 grid h-20 place-items-center ${done ? "text-emerald-300" : problem ? "text-danger" : "text-primary"}`}>
-            <svg viewBox="0 0 360 80" className="absolute h-full w-full" fill="none" stroke="currentColor">
-              <path opacity=".24" strokeDasharray="2 5" d="M0 16H360M0 40H360M0 64H360"/>
-              <path opacity=".7" strokeWidth="1.5" strokeLinejoin="round" d="M18 40H56L62 33L71 52L81 18L90 46L96 40H264L271 34L277 47L286 24L295 53L303 40H342"/>
-              <circle cx="18" cy="40" r="2" fill="currentColor"/><circle cx="342" cy="40" r="2" fill="currentColor"/>
-            </svg>
-            <span className="relative grid size-16 place-items-center rounded-full bg-[#192438] ring-1 ring-current/40 outline-8 outline-current/5">
-              <Icon size={31} strokeWidth={1.6} className={account === "loading" ? "motion-safe:animate-spin" : ""} />
-            </span>
-          </div>
-          <h1 id="verify-title" aria-live="polite" className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <div className="mt-3 space-y-5 leading-relaxed text-muted wrap-anywhere">
-            {account === "unavailable" && <button className={primary} onClick={() => window.location.reload()}>Réessayer</button>}
-            {account === null && <>
-              <p>Connectez-vous, puis demandez un lien de confirmation dans ce navigateur.</p>
-              <Link className={primary} href={"/login" + invitation}>Se connecter <ArrowRight size={16} aria-hidden /></Link>
-            </>}
-            {user && (done ? <>
-              <p role="status">Votre compte est prêt. Vous pouvez maintenant {destination.startsWith("/invite") ? "reprendre votre invitation" : "accéder à votre espace Vigil"}.</p>
-              <Link href={destination} className={primary}>{destination.startsWith("/invite") ? "Reprendre l’invitation" : "Ouvrir le tableau de bord"} <ArrowRight size={17} aria-hidden /></Link>
-            </> : <>
-              <p>{token ? "Validez l’adresse associée à votre compte Vigil." : user.verification?.inboxUrl ? "Consultez Mailpit pour cette adresse." : "Ouvrez le lien de confirmation envoyé à"}
-                <strong className="mt-1 block font-semibold text-text">{user.email}</strong>
-              </p>
-              <div className="space-y-2 rounded-xl border border-white/10 bg-black/15 p-4 text-left text-xs">
-                {seconds && <p className="flex items-center gap-3"><Clock3 className="shrink-0 text-primary" size={16} aria-hidden />Lien valable {seconds % 60 === 0 ? seconds / 60 + " min" : seconds + " s"} après l’envoi.</p>}
-                <p className="flex items-center gap-3"><MonitorCheck className="shrink-0 text-primary" size={16} aria-hidden />Utilisez le navigateur de votre inscription.</p>
-              </div>
-              {notice && <p role={problem ? "alert" : "status"} className={problem ? "text-danger" : "text-emerald-300"}>{notice.text}</p>}
-              {user.verification?.inboxUrl && <a className="block text-primary underline" href={user.verification.inboxUrl} target="_blank" rel="noreferrer">Ouvrir Mailpit</a>}
-              {token && <button type="button" className={primary} disabled={pending} onClick={() => void perform("confirm")}><MailCheck size={17} aria-hidden />Confirmer mon adresse</button>}
-              {!token && <p className="text-xs">Aucun message reçu ? Vérifiez aussi vos spams.</p>}
-              <button type="button" className={token ? secondary : primary} disabled={pending} onClick={() => void perform("resend")}><RefreshCw size={15} aria-hidden />Renvoyer le lien</button>
-            </>)}
-          </div>
+    <AccessCard label="Sécurité du compte" title={title} icon={Icon} done={done} problem={problem}
+      loading={account === "loading"} footer={user && !done && <footer className="border-t border-white/10 py-1 text-center">
+        <button type="button" className={secondary} disabled={pending} onClick={() => void perform("logout")}><UserRound size={15} aria-hidden />Utiliser un autre compte</button>
+      </footer>}>
+      {account === "unavailable" && <button className={primary} onClick={() => window.location.reload()}>Réessayer</button>}
+      {account === null && <>
+        <p>Connectez-vous, puis demandez un lien de confirmation dans ce navigateur.</p>
+        <Link className={primary} href={"/login" + invitation}>Se connecter <ArrowRight size={16} aria-hidden /></Link>
+      </>}
+      {user && (done ? <>
+        <p role="status">Votre compte est prêt. Vous pouvez maintenant {destination.startsWith("/invite") ? "reprendre votre invitation" : "accéder à votre espace Vigil"}.</p>
+        <Link href={destination} className={primary}>{destination.startsWith("/invite") ? "Reprendre l’invitation" : "Ouvrir le tableau de bord"} <ArrowRight size={17} aria-hidden /></Link>
+      </> : <>
+        <p>{token ? "Validez l’adresse associée à votre compte Vigil." : user.verification?.inboxUrl ? "Consultez Mailpit pour cette adresse." : "Ouvrez le lien de confirmation envoyé à"}
+          <strong className="mt-1 block font-semibold text-text">{user.email}</strong>
+        </p>
+        <div className="space-y-2 rounded-xl border border-white/10 bg-black/15 p-4 text-left text-xs">
+          {seconds && <p className="flex items-center gap-3"><Clock3 className="shrink-0 text-primary" size={16} aria-hidden />Lien valable {seconds % 60 === 0 ? seconds / 60 + " min" : seconds + " s"} après l’envoi.</p>}
+          <p className="flex items-center gap-3"><MonitorCheck className="shrink-0 text-primary" size={16} aria-hidden />Utilisez le navigateur de votre inscription.</p>
         </div>
-        {user && !done && <footer className="border-t border-white/10 py-1 text-center">
-          <button type="button" className={secondary} disabled={pending} onClick={() => void perform("logout")}><UserRound size={15} aria-hidden />Utiliser un autre compte</button>
-        </footer>}
-      </section>
-    </main>
+        {notice && <p role={problem ? "alert" : "status"} className={problem ? "text-danger" : "text-emerald-300"}>{notice.text}</p>}
+        {user.verification?.inboxUrl && <a className="block text-primary underline" href={user.verification.inboxUrl} target="_blank" rel="noreferrer">Ouvrir Mailpit</a>}
+        {token && <button type="button" className={primary} disabled={pending} onClick={() => void perform("confirm")}><MailCheck size={17} aria-hidden />Confirmer mon adresse</button>}
+        {!token && <p className="text-xs">Aucun message reçu ? Vérifiez aussi vos spams.</p>}
+        <button type="button" className={token ? secondary : primary} disabled={pending} onClick={() => void perform("resend")}><RefreshCw size={15} aria-hidden />Renvoyer le lien</button>
+      </>)}
+    </AccessCard>
   );
 }
