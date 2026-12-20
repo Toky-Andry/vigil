@@ -41,7 +41,7 @@ try {
       // Give the production SQL and incident defaults the same virtual clock.
       await pool.query(`CREATE FUNCTION ${schema}.now() RETURNS timestamptz LANGUAGE sql STABLE
         AS 'SELECT t FROM ${schema}.replay_clock'`);
-      for (const migration of ["001_init", "003_alerts", "004_auth", "005_workspaces"]) {
+      for (const migration of ["001_init", "003_alerts", "004_auth", "005_workspaces", "013_metric_interval"]) {
         const sql = await readFile(new URL(`../../../infra/db/${migration}.sql`, import.meta.url), "utf8");
         await pool.query(sql);
       }
@@ -62,7 +62,9 @@ try {
       for (const tick of trace.ticks) {
         await pool.query("UPDATE replay_clock SET t=$1", [tick.time]);
         for (const row of tick.samples) {
-          await pool.query("INSERT INTO metrics VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+          await pool.query(`INSERT INTO metrics
+            (server_id, ts, cpu_pct, ram_pct, disk_pct, load1, net_rx_bps, net_tx_bps, interval_s)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,10)`,
             [row.server_id, tick.time, row.cpu_pct, row.ram_pct, row.disk_pct, row.load1, row.net_rx_bps, row.net_tx_bps]);
           await pool.query("UPDATE servers SET last_seen_at=$2 WHERE id=$1", [row.server_id, tick.time]);
         }
@@ -74,7 +76,12 @@ try {
       }
       const { evaluationSummary } = await import("../src/routes/evaluation.js");
       const summary = await evaluationSummary(owner.id);
+      const { rows: recoveries } = await pool.query(`
+        SELECT method, count(*)::int AS opened,
+               count(*) FILTER (WHERE status='resolved' AND resolved_at IS NOT NULL)::int AS resolved
+        FROM incidents GROUP BY method ORDER BY method`);
       console.log(JSON.stringify({ source: "simulation", seeds: trace.seeds, warmup_points: trace.warmup,
+        recoveries,
         rules: rules.rows.map(({ metric, operator, threshold, duration_s }) => ({ metric, operator, threshold, duration_s })),
         ...summary }, null, 2));
     } finally {

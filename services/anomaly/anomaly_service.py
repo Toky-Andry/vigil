@@ -6,6 +6,7 @@ import os
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from itertools import islice
 from typing import Any
 
 import httpx
@@ -107,6 +108,24 @@ async def post_json(client: httpx.AsyncClient, path: str, payload: dict[str, Any
     return response.json()
 
 
+def known_lower_level(state: ServerState, metric: str, value: float) -> float | None:
+    # A slow rise can move the baseline far above a previously normal level.
+    # Never learn a new low from the anomalous samples themselves.
+    previous = list(islice(reversed(state.rows), 2))
+    if len(previous) < 2 or any(r.get(metric) is None for r in previous):
+        return None
+    recent = [value, *(float(r[metric]) for r in previous)]
+    tolerance = EWMA_MIN_DELTA / 3
+    if max(recent) - min(recent) > tolerance:
+        return None
+    level = sum(recent) / len(recent)
+    matches = sum(
+        r.get(metric) is not None and abs(float(r[metric]) - level) <= tolerance
+        for r in islice(reversed(state.training_rows), 120)
+    )
+    return level if matches >= 12 else None
+
+
 async def process_row(client: httpx.AsyncClient, row: dict[str, Any], detect: bool) -> None:
     server_id = row["server_id"]
     state = states.setdefault(server_id, ServerState())
@@ -119,6 +138,14 @@ async def process_row(client: httpx.AsyncClient, row: dict[str, Any], detect: bo
             baseline = state.ewma.get(metric, value)
             floor = max(EWMA_MIN_DELTA, 4 * state.deviation.get(metric, 0.0))
             anomalous = abs(value - baseline) > floor
+            if (anomalous and metric in ("ram_pct", "disk_pct") and value < baseline
+                    and metric in state.ewma_active and row.get(metric) is not None):
+                level = known_lower_level(state, metric, value)
+                if level is not None:
+                    state.ewma[metric] = level
+                    state.deviation[metric] = 0.0
+                    state.ewma_good[metric] = 2  # the two preceding samples also match
+                    anomalous = False
             if anomalous:
                 row_anomalous = True
                 frozen_metrics.add(metric)

@@ -37,7 +37,7 @@ La base et l'API doivent être disponibles. `VIGIL_API_URL` vaut par défaut `ht
 
 ## Détecteurs
 
-- **EWMA** compare CPU, RAM et disque à une moyenne exponentielle et à la variation récente. Une alerte est ouverte si l'écart dépasse le maximum entre le plancher configuré (12 points de pourcentage par défaut) et quatre fois la variation observée; elle se résout après trois mesures normales.
+- **EWMA** compare CPU, RAM et disque à une moyenne exponentielle et à la variation récente. Une alerte est ouverte si l'écart dépasse le maximum entre le plancher configuré (12 points de pourcentage par défaut) et quatre fois la variation observée. Elle se résout après trois mesures normales. Pour la mémoire et le disque, une baisse peut aussi ramener la consommation à un niveau normal antérieur. Si trois mesures consécutives restent dans une plage de quatre points et que leur moyenne correspond à au moins 12 des 120 dernières mesures d’apprentissage, EWMA reprend cette moyenne comme référence. La tolérance correspond au tiers du plancher configuré, soit quatre points par défaut.
 - **Isolation Forest** apprend les combinaisons CPU/RAM/disque/charge/réseau sur les 2 000 mesures récentes. Il s'active après 100 points et réentraîne le modèle toutes les 30 nouvelles mesures. Une alerte système se résout après cinq mesures normales.
 
 Ces paramètres sont des valeurs de départ pour l'étude, pas des seuils scientifiquement validés. Conservez le même jeu d'expériences quand vous comparez les méthodes. Après tout changement de réglage, indiquez-le dans le rapport.
@@ -110,6 +110,10 @@ npm --prefix apps/api run experiment:replay
 La commande copie les règles actives dans un schéma PostgreSQL temporaire, y rejoue les mesures avec l’horloge simulée, affiche les résultats JSON puis supprime ce schéma. Elle exécute le moteur de seuils et Heartbeat de l’API ainsi que les détecteurs Python de Vigil. Les résultats du site restent ceux des essais enregistrés sur les serveurs réels.
 
 Trois séries pseudo-aléatoires (graines 41, 42 et 43) représentent trois serveurs. Chaque série commence avec 120 mesures normales aux paramètres par défaut. Toutes les 10 s, on génère une mesure. Le CPU normal varie entre 9 et 24 %, la RAM entre 63 et 67 % et le disque entre 39 et 39,2 %. Pendant chaque injection de charge, la seule métrique ciblée monte entre 94 et 98 %. Les fenêtres CPU et RAM durent 370 s, la fenêtre disque 670 s et l’arrêt d’agent 90 s. Les débuts des scénarios suivants sont espacés de 180 s de la fin du précédent. Le délai utilise l’horloge simulée, avec mesure et évaluation au même instant.
+
+La campagne actuelle exécute huit scénarios sur chacun des trois serveurs, soit 24 essais. Les neuf surcharges CPU, mémoire et disque servent au calcul du rappel et du délai des seuils fixes, d’EWMA et d’Isolation Forest. Les trois interruptions servent au calcul des scores de Heartbeat. Les douze essais complémentaires couvrent une hausse progressive de la mémoire, une dérive du disque, du bruit et une variation cyclique. Un score `null` indique que le scénario est exclu du calcul pour cette méthode.
+
+Le champ `recoveries` compte pour chaque méthode les incidents ouverts et résolus sur toute la simulation, y compris les périodes entre les essais. Une méthode peut ouvrir plusieurs incidents pendant un même essai. Les chiffres historiques ci-dessous correspondent à la campagne initiale de 12 essais.
 
 ### Résultats du 30 novembre 2026
 

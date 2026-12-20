@@ -79,6 +79,36 @@ class FakeClient:
 
 
 class StreamingDetectionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ewma_recovers_only_at_known_level_after_gradual_rise(self):
+        client = FakeClient()
+        anomaly_service.states.clear()
+        server = metric_row(0)["server_id"]
+        state = anomaly_service.states[server] = ServerState()
+
+        async def sample(ram, disk):
+            row = metric_row(state.warmup)
+            row.update(ram_pct=ram, disk_pct=disk)
+            await anomaly_service.process_row(client, row, detect=True)
+
+        for _ in range(80):
+            await sample(45, 30)
+        for i in range(1, 61):
+            await sample(45 + i * 0.5, 30 + i * 0.3)
+        self.assertFalse(state.ewma_active)
+        for _ in range(2):
+            await sample(45, 30)
+        self.assertEqual(state.ewma_active, {"ram_pct", "disk_pct"})
+        for _ in range(15):
+            await sample(45, 5)
+        self.assertEqual(state.ewma_active, {"disk_pct"})
+        for _ in range(3):
+            await sample(45, 30)
+        self.assertFalse(state.ewma_active)
+        self.assertCountEqual(
+            [p["metric"] for path, p in client.calls if path == "resolve" and p["method"] == "ewma"],
+            ["ram_pct", "disk_pct"],
+        )
+
     async def test_retry_when_incident_write_fails(self):
         state = ServerState()
         for index in range(40):
