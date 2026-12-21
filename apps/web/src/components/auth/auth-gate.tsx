@@ -2,6 +2,9 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { LoaderCircle, ArrowRight, RefreshCw } from "lucide-react";
+import { duringStartup } from "@/lib/startup";
 import { fetchCurrentUser, type CurrentUser } from "@/lib/auth-api";
 import { API_URL } from "@/lib/api";
 import { selectWorkspace } from "@/lib/workspace-selection";
@@ -29,13 +32,16 @@ export function AuthGate({ children }: { children: (user: CurrentUser | null) =>
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchCurrentUser(controller.signal)
+    duringStartup(async signal => {
+      const current = await fetchCurrentUser(signal);
+      if (current?.emailVerified) await selectIncidentWorkspace(signal);
+      return current;
+    }, controller.signal)
       .then(async (current) => {
         if (controller.signal.aborted) return;
         if (!current) router.replace("/login");
         else if (!current.emailVerified) router.replace("/verify-email");
         else {
-          await selectIncidentWorkspace(controller.signal);
           if (!controller.signal.aborted) setSession(current);
         }
       })
@@ -64,20 +70,27 @@ export function DashboardPage({ children }: { children: ReactNode }) {
   if (!context) throw new Error("DashboardPage doit être rendu dans AuthGate.");
   const { session, retry } = context;
 
-  if (session === "unavailable") {
+  if (session === "unavailable" || session === "checking") {
+    const checking = session === "checking";
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-sm">
-        <p role="alert">Impossible de vérifier la session. Vérifiez que l’API Vigil est joignable.</p>
-        <button type="button" className="rounded-md border border-border px-4 py-2" onClick={retry}>
-          Réessayer
-        </button>
-      </main>
-    );
-  }
-  if (session === "checking") {
-    return (
-      <main className="flex min-h-screen items-center justify-center p-6 text-sm text-muted">
-        Vérification de votre session…
+      <main className="grid min-h-dvh place-items-center p-5 text-sm">
+        <section className="w-full max-w-sm rounded-xl border border-border bg-surface p-6">
+          <p role="status" className="flex items-center gap-2 font-semibold">
+            {checking && <LoaderCircle aria-hidden size={18} className="text-primary motion-safe:animate-spin" />}
+            {checking ? "Connexion à Vigil…" : "Connexion temporairement indisponible"}
+          </p>
+          <p className="mt-3 leading-relaxed text-muted">{checking
+            ? "Après une période d’inactivité, le service peut prendre une minute à démarrer. La connexion se poursuit automatiquement."
+            : "La démo reste accessible sans compte, avec des données simulées."}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <Link href="/demo" prefetch={false} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 font-semibold text-bg">
+              Essayer la démo <ArrowRight size={16} aria-hidden />
+            </Link>
+            {!checking && <button type="button" className="flex items-center gap-2 py-3 text-primary" onClick={retry}>
+              <RefreshCw size={14} aria-hidden /> Réessayer
+            </button>}
+          </div>
+        </section>
       </main>
     );
   }

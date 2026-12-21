@@ -2,7 +2,7 @@
 
 Quand le CPU sature, la mémoire monte-t-elle aussi ? Depuis quand ? Vigil réunit les courbes de charge, les alertes et l’historique des incidents pour aider une équipe à comprendre ce qui se passe sur ses serveurs.
 
-[Essayer la démo](#essayer-la-démo-sans-compte) · [Installer Vigil](#prérequis) · [Voir les résultats](services/anomaly/README.md#rejouer-la-campagne-synthétique) · [Sécurité](docs/security-checklist.md)
+[Démo sans compte](https://vigil-web.oneclic.workers.dev/demo) · [English demo](https://vigil-web.oneclic.workers.dev/en/demo) · [Installer Vigil](#prérequis) · [Voir les résultats](services/anomaly/README.md#rejouer-la-campagne-synthétique) · [Sécurité](docs/security-checklist.md)
 
 ![Démo de Vigil pendant une surcharge simulée. Le CPU dépasse 90 % tandis que la mémoire reste stable.](docs/captures/demo-incident.jpg)
 

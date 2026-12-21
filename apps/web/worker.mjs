@@ -8,7 +8,7 @@ const worker = {
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(90000),
     });
     if (!response.ok || (await response.json()).status !== "ok") {
-      throw new Error("Échec du contrôle quotidien API/PostgreSQL (HTTP " + response.status + ")");
+      throw new Error("Échec du contrôle API/PostgreSQL (HTTP " + response.status + ")");
     }
     console.info("Vigil • API et PostgreSQL disponibles");
   },

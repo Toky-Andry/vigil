@@ -5,6 +5,7 @@ import { fetchOAuthStatus, startOAuth, type OAuthProvider, type OAuthStatus } fr
 import { GitHubIcon, GoogleIcon } from "@/components/icons/brand-icons";
 import { useInvitationHash } from "@/lib/invitation-hash";
 import { selectWorkspace } from "@/lib/workspace-selection";
+import { duringStartup } from "@/lib/startup";
 
 const providers = [
   { key: "google", label: "Google", icon: GoogleIcon, theme: "border-slate-300 bg-white text-slate-900 hover:bg-slate-100" },
@@ -40,7 +41,7 @@ export function OAuthActions({ mode }: { mode: "signin" | "link" }) {
   useEffect(() => {
     const controller = new AbortController();
     for (const { key } of providers) {
-      void fetchOAuthStatus(key, controller.signal).then(status => {
+      void duringStartup(signal => fetchOAuthStatus(key, signal), controller.signal).then(status => {
         if (!controller.signal.aborted) setStatuses(previous => ({ ...previous, [key]: status }));
       }).catch(() => {});
     }

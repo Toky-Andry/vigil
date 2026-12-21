@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BookOpen, Home } from "lucide-react";
 import { VigilLogo, VigilMark } from "@/components/icons/vigil-logo";
 import { GitHubIcon } from "@/components/icons/brand-icons";
-import { LoginApiStatus, LoginForm } from "@/components/auth/login-form";
+import { AccountService, LoginApiStatus, LoginForm } from "@/components/auth/login-form";
 import { OAuthActions } from "@/components/auth/oauth-actions";
 import { version } from "../../../package.json";
 
@@ -10,6 +10,7 @@ const repository = "https://github.com/Toky-Andry/vigil";
 
 export function AccountPage({ signup = false }: { signup?: boolean }) {
   return (
+    <AccountService>
     <div className="flex min-h-dvh flex-col bg-[#0b0f19] bg-[radial-gradient(#253044_0.8px,transparent_0.8px)] bg-size-[24px_24px] text-sm text-slate-100">
       <header className="flex min-h-14 items-center justify-between gap-3 border-b border-[#222b3a] px-4 sm:px-6">
         <Link href="/" aria-label="Vigil, accueil" className="inline-flex items-center gap-2 font-semibold">
@@ -54,5 +55,6 @@ export function AccountPage({ signup = false }: { signup?: boolean }) {
         </a>
       </footer>
     </div>
+    </AccountService>
   );
 }

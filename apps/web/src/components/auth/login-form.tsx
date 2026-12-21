@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, type FormEvent, useState } from "react";
+import { createContext, Suspense, type FormEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { ArrowRight, CircleAlert, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -9,14 +9,38 @@ import { useInvitationHash } from "@/lib/invitation-hash";
 import { InvalidCredentialsError, login, register } from "@/lib/auth-api";
 import { API_URL } from "@/lib/api";
 import { fetchApiHealth } from "@/lib/settings-api";
-import { FALLBACK_POLL_MS, usePolling } from "@/hooks/use-polling";
+import { duringStartup } from "@/lib/startup";
+
+type ServiceState = "checking" | "ready" | "unavailable";
+const Service = createContext<{state: ServiceState; retry: () => void}>({ state: "checking", retry() {} });
+
+export function AccountService({ children }: {children: ReactNode}) {
+  const [state, setState] = useState<ServiceState>("checking");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void duringStartup(async signal => {
+      if (!await fetchApiHealth(signal)) throw new Error("Service indisponible");
+    }, controller.signal).then(() => {
+      if (!controller.signal.aborted) setState("ready");
+    }).catch(() => {
+      if (!controller.signal.aborted) setState("unavailable");
+    });
+    return () => controller.abort();
+  }, [attempt]);
+  function retry() {
+    setState("checking");
+    setAttempt(n => n + 1);
+  }
+  return <Service.Provider value={{state, retry}}>{children}</Service.Provider>;
+}
 
 export function LoginApiStatus() {
-  const { data, error } = usePolling(fetchApiHealth, FALLBACK_POLL_MS);
-  const status = error || data === false
+  const { state } = useContext(Service);
+  const status = state === "unavailable"
     ? { label: "API indisponible", dot: "bg-red-400" }
-    : data ? { label: "API opérationnelle", dot: "bg-green-400" }
-           : { label: "Vérification API…", dot: "bg-slate-400" };
+    : state === "ready" ? { label: "API opérationnelle", dot: "bg-green-400" }
+           : { label: "Connexion…", dot: "bg-blue-400 motion-safe:animate-pulse" };
 
   return (
     <a href={API_URL + "/health"} title="Consulter l’état de l’API"
@@ -36,6 +60,7 @@ function AccountDeletedNotice() {
 }
 
 export function LoginForm({ signup = false }: { signup?: boolean }) {
+  const { state, retry } = useContext(Service);
   const invitation = useInvitationHash();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -45,7 +70,7 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || state !== "ready") return;
     setPending(true);
     setError(null);
     try {
@@ -110,10 +135,17 @@ export function LoginForm({ signup = false }: { signup?: boolean }) {
           <Link href="/forgot-password" className="text-blue-400 hover:underline">Mot de passe oublié ?</Link>
         </p>
       )}
-      <button type="submit" disabled={pending}
+      {state !== "ready" && <div role="status" className="rounded-lg border border-blue-300/20 bg-blue-400/5 p-3 text-xs leading-relaxed text-slate-300">
+        {state === "checking" ? "Connexion en cours. Le démarrage peut prendre une minute. Vous pouvez déjà explorer la démo."
+          : <>Le service ne répond pas. <button type="button" className="font-semibold text-blue-300 underline" onClick={retry}>Réessayer</button></>}
+      </div>}
+      <button type="submit" disabled={pending || state !== "ready"}
         className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500 focus-visible:outline-blue-400 disabled:cursor-wait disabled:opacity-65">
         {pending ? "En cours…" : signup ? "Créer mon compte" : "Se connecter"}<ArrowRight size={16} aria-hidden="true" />
       </button>
+      <Link href="/demo" prefetch={false} className="flex min-h-10 items-center justify-center gap-2 rounded-md border border-blue-300/30 text-sm font-medium text-blue-200 hover:bg-blue-400/10">
+        Essayer la démo sans compte <ArrowRight size={15} aria-hidden />
+      </Link>
       <p className="text-center text-xs text-slate-400">{signup ? "Déjà inscrit ? " : "Nouveau sur Vigil ? "}
         <Link className="font-semibold text-blue-400 hover:underline" href={(signup ? "/login" : "/register") + invitation}>{signup ? "Se connecter" : "Créer un compte"}</Link>
       </p>

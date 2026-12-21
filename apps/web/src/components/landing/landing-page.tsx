@@ -13,6 +13,7 @@ import { VigilLogo } from "@/components/icons/vigil-logo";
 import { MethodSignal } from "./method-signal";
 import { landingCopy, type Locale } from "@/lib/landing-copy";
 import { DocumentLang } from "./document-lang";
+import { ApiWarmup } from "./api-warmup";
 import { FlightPreview, GlobeHero } from "./globe-hero";
 import { LandingExperience } from "./landing-experience";
 import styles from "./landing.module.css";
@@ -33,6 +34,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
   return (
     <div id="accueil" className={styles.page} lang={t.htmlLang}>
       <DocumentLang lang={t.htmlLang} />
+      {!portfolio && <ApiWarmup />}
       <header className={styles.header}>
         <div className={`${styles.wrap} ${styles.headerInner}`}>
           <Link href={locale === "fr" ? "/" : "/en"} className={styles.brand}>

@@ -1,0 +1,49 @@
+name: Disponibilité de Vigil
+
+on:
+  schedule:
+    - cron: "21 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/availability.yml"]
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.repository == 'Toky-Andry/vigil' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier la démo et le service de supervision
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout as wait } from "node:timers/promises";
+          async function check(path, valid) {
+            for (const delay of [0, 15000, 30000]) {
+              await wait(delay);
+              try {
+                const response = await fetch("https://vigil-web.oneclic.workers.dev" + path, {
+                  redirect: "error", signal: AbortSignal.timeout(65000)
+                });
+                if (response.ok && await valid(response)) return;
+                console.warn(path, response.status);
+              } catch { console.warn(path, "inaccessible"); }
+            }
+            throw new Error(path + " indisponible après trois essais");
+          }
+          const results = await Promise.allSettled([
+            check("/demo", async r => (await r.text()).includes("Simuler une surcharge")),
+            check("/health", async r => {
+              const h = await r.json();
+              return h.status === "ok" && h.detector === "running";
+            }),
+          ]);
+          for (const result of results) {
+            if (result.status === "rejected") {
+              console.error("::error::" + result.reason.message);
+              process.exitCode = 1;
+            }
+          }
+          JS

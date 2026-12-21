@@ -138,3 +138,12 @@ Pour chaque fournisseur, enregistrez en une opération sur Render l’URI, l’i
 - Render Free met le service en veille sans trafic.
 - L'agent et la détection Python dépendent de votre PC si vous ne les hébergez pas.
 - Avec les domaines gratuits `*.vercel.app` et `*.onrender.com`, le cookie de session est un cookie tiers. Utilisez un domaine commun (`vigil.example.com` et `api.vigil.example.com`) pour une connexion fiable dans tous les navigateurs.
+## Disponibilité de la démo et alertes
+
+Les pages `/demo` et `/en/demo` simulent les incidents dans le navigateur. Elles dépendent de l’hébergement web, mais restent utilisables pendant une panne de l’API ou de PostgreSQL. L’accueil complet appelle `/health` en arrière-plan au premier affichage visible, au plus une fois par onglet en cinq minutes si le stockage de session est disponible. Le mode vitrine ignore cet appel.
+
+Cloudflare vérifie l’API et PostgreSQL à 00 h 17, 06 h 17, 12 h 17 et 18 h 17 UTC. Quatre minutes plus tard, le [workflow de disponibilité](https://github.com/Toky-Andry/vigil/actions/workflows/availability.yml) est planifié pour contrôler le HTML de la démo française et le statut de la base et du détecteur. En cas de panne, il effectue jusqu’à trois essais. Les horaires GitHub peuvent subir un retard.
+
+Pour recevoir les échecs par e-mail, le responsable du workflow planifié doit activer les [notifications GitHub Actions](https://github.com/settings/notifications) et choisir les échecs uniquement. Ces notifications sont indépendantes des alertes serveur de Vigil. Aucun secret Brevo ou PostgreSQL n’est nécessaire. Sur un dépôt public, vérifier que le workflow reste activé après 60 jours sans activité du dépôt. Il est limité au dépôt public d’origine et utilise un exécuteur Linux standard.
+
+Ces contrôles ne garantissent pas une disponibilité continue. Si Supabase a suspendu le projet gratuit, le restaurer depuis son tableau de bord, puis vérifier `/health`. Pour tester le parcours sans API, bloquer les requêtes vers `/api/v1/*` et `/health` dans le navigateur et lancer une simulation depuis la page de connexion.
