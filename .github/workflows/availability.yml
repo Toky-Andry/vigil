@@ -33,8 +33,29 @@ jobs:
             }
             throw new Error(path + " indisponible après trois essais");
           }
+          // A cached page can still return 200 while its JS chunks have disappeared.
+          const scripts = new Map();
+          function demo(label) {
+            return async response => {
+              const html = await response.text();
+              const paths = [...html.matchAll(/<script\b[^>]*\bsrc="(\/_next\/static\/chunks\/[\w./-]+\.js)"/g)];
+              if (!html.includes(label) || !paths.length) return false;
+              return (await Promise.all(paths.map(([, path]) => {
+                if (!scripts.has(path)) {
+                  const probe = fetch(new URL(path, response.url), {
+                    method: "HEAD", redirect: "error", signal: AbortSignal.timeout(10000)
+                  }).then(r => r.ok && /javascript/i.test(r.headers.get("content-type") || ""))
+                    .catch(() => false);
+                  scripts.set(path, probe);
+                  probe.then(ok => { if (!ok) scripts.delete(path); });
+                }
+                return scripts.get(path);
+              }))).every(Boolean);
+            };
+          }
           const results = await Promise.allSettled([
-            check("/demo", async r => (await r.text()).includes("Simuler une surcharge")),
+            check("/demo", demo("Simuler une surcharge")),
+            check("/en/demo", demo("Simulate overload")),
             check("/health", async r => {
               const h = await r.json();
               return h.status === "ok" && h.detector === "running";
