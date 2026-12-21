@@ -8,9 +8,9 @@ const BASE = [
 const ACTIVE = "bg-primary/10 text-primary";
 const IDLE = "text-muted hover:bg-surface hover:text-text";
 
-type Props = { item: NavItem; active: boolean; badge?: number };
+type Props = { item: NavItem; active: boolean };
 
-export function SidebarItem({ item, active, badge = 0 }: Props) {
+export function SidebarItem({ item, active }: Props) {
   const Icon = item.icon;
 
   if (!item.enabled) {
@@ -28,11 +28,6 @@ export function SidebarItem({ item, active, badge = 0 }: Props) {
     <Link href={item.href} aria-current={active ? "page" : undefined} className={`${BASE} ${style}`}>
       <Icon size={18} />
       {item.label}
-      {badge > 0 && (
-        <span className="ml-auto rounded bg-danger/20 px-1.5 font-mono text-xs text-danger">
-          {badge}
-        </span>
-      )}
     </Link>
   );
 }

@@ -10,7 +10,7 @@ const ASIDE = [
   "border-r border-border bg-surface/40 lg:flex",
 ].join(" ");
 
-export function Sidebar({ openCount }: { openCount: number }) {
+export function Sidebar() {
   const pathname = usePathname();
   return (
     <aside className={ASIDE}>
@@ -30,7 +30,6 @@ export function Sidebar({ openCount }: { openCount: number }) {
             key={item.href}
             item={item}
             active={isActive(item.href, pathname)}
-            badge={item.href === "/alerts" ? openCount : 0}
           />
         ))}
       </nav>

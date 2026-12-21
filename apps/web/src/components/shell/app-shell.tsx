@@ -7,9 +7,8 @@ import { AuthGate } from "@/components/auth/auth-gate";
 import type { CurrentUser } from "@/lib/auth-api";
 import { Sidebar } from "@/components/shell/sidebar";
 import { Topbar } from "@/components/shell/topbar";
-import { NotificationProvider, useNotifications } from "./notification-center";
+import { NotificationProvider } from "./notification-center";
 
-// Une seule requête d'incidents ouverts, partagée par la barre latérale et la barre du haut.
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AuthGate>
@@ -23,12 +22,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 }
 
 function AuthenticatedShell({ children, user }: { children: ReactNode; user: CurrentUser }) {
-  const { data } = useNotifications();
-
   return (
     <div className="flex min-h-screen">
       <Suspense fallback={null}>
-        <Sidebar openCount={data?.open_count ?? 0} />
+        <Sidebar />
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar email={user.email} />

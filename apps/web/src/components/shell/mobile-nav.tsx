@@ -5,13 +5,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { VigilLogo } from "@/components/icons/vigil-logo";
 import { NAV_ITEMS, isActive } from "@/lib/nav-items";
-import { useNotifications } from "./notification-center";
 import { SidebarItem } from "./sidebar-item";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
 export function MobileNav() {
   const pathname = usePathname();
-  const { data } = useNotifications();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -52,8 +50,7 @@ export function MobileNav() {
         <nav aria-label="Navigation principale" className="space-y-1 [&>a]:min-h-12 [&>a]:rounded-lg"
           onClick={e => { if ((e.target as Element).closest("a")) dialog.current?.close(); }}>
           {NAV_ITEMS.filter(item => item.enabled).map(item =>
-            <SidebarItem key={item.href} item={item} active={isActive(item.href, pathname)}
-              badge={item.href === "/alerts" ? data?.open_count : 0} />)}
+            <SidebarItem key={item.href} item={item} active={isActive(item.href, pathname)} />)}
         </nav>
       </div>
     </dialog>

@@ -31,17 +31,22 @@ function useFeed(user: string) {
   const { data, error } = usePolling(loadFeed, FALLBACK_POLL_MS, live);
   const key = data ? "vigil.read." + user + "." + data.workspace : "";
   const [read, setRead] = useState<string[]>([]);
+  const latestRead = useRef<string[]>([]);
   // Restore the workspace's read state before painting the badge.
   useLayoutEffect(() => {
     if (!key) return;
-    function sync() { setRead(readStored(key)); }
+    function sync() {
+      latestRead.current = readStored(key);
+      setRead(latestRead.current);
+    }
     sync();
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [key]);
   function mark(items: Incident[]) {
     if (!key) return;
-    const next = [...new Set([...read, ...readStored(key), ...items.map(eventKey)])].slice(-100);
+    const next = [...new Set([...latestRead.current, ...readStored(key), ...items.map(eventKey)])].slice(-100);
+    latestRead.current = next;
     setRead(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
   }
@@ -107,6 +112,27 @@ export function NotificationCenter() {
   const [excluded, setExcluded] = useState<Set<string> | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const scrollArea = useRef<HTMLDivElement>(null);
+
+  function closePanel() {
+    const area = scrollArea.current;
+    if (area && !document.hidden) {
+      const bounds = area.getBoundingClientRect();
+      const visibleKeys = new Set<string>();
+      for (const row of area.querySelectorAll<HTMLElement>("[data-event]")) {
+        const { top, bottom, height } = row.getBoundingClientRect();
+        const visibleHeight = Math.min(bottom, bounds.bottom, window.innerHeight) - Math.max(top, bounds.top, 0);
+        if (row.dataset.event && height > 0 && visibleHeight >= height * 0.6) {
+          visibleKeys.add(row.dataset.event);
+        }
+      }
+      const seen = data?.items.filter(item => visibleKeys.has(eventKey(item)));
+      if (seen?.length) mark(seen);
+    }
+    setOpen(false);
+  }
+
+  const dismiss = useEffectEvent(closePanel);
   const readVisible = useEffectEvent((keys: Set<string>) => {
     const seen = data?.items.filter(item => unread(item) && keys.has(eventKey(item)));
     if (seen?.length) mark(seen);
@@ -124,7 +150,7 @@ export function NotificationCenter() {
         else visible.delete(key);
       }
       flush();
-    }, { threshold: 0.6 });
+    }, { root: scrollArea.current, threshold: 0.6 });
     panel.current.querySelectorAll("[data-event]").forEach(row => observer.observe(row));
     document.addEventListener("visibilitychange", flush);
     return () => {
@@ -137,10 +163,10 @@ export function NotificationCenter() {
     if (!open) return;
     function outside(event: PointerEvent) {
       const target = event.target as Node;
-      if (!trigger.current?.contains(target) && !panel.current?.contains(target)) setOpen(false);
+      if (!trigger.current?.contains(target) && !panel.current?.contains(target)) dismiss();
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); }
+      if (event.key === "Escape") { dismiss(); trigger.current?.focus(); }
     }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
@@ -151,11 +177,14 @@ export function NotificationCenter() {
   }, [open]);
 
   return <div className="sm:relative" onBlur={e => {
-    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+    if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closePanel();
   }}>
     <button ref={trigger} type="button" aria-expanded={open} aria-controls={open ? "notification-panel" : undefined}
       aria-label={`Notifications, ${count} non lue${count === 1 ? "" : "s"}`}
-      onClick={() => { setExcluded(null); setOpen(!open); }}
+      onClick={() => {
+        if (open) closePanel();
+        else { setExcluded(null); setOpen(true); }
+      }}
       className="relative grid size-9 place-items-center rounded-lg text-muted hover:bg-surface aria-expanded:bg-surface aria-expanded:text-primary">
       <Bell size={18} aria-hidden />
       {count > 0 && <span className="absolute -top-0.5 -right-1 min-w-4 rounded-full bg-primary px-1 text-center font-mono text-[10px] font-semibold text-bg">{count}</span>}
@@ -164,17 +193,17 @@ export function NotificationCenter() {
       className="absolute inset-x-2 top-full z-30 mt-2 flex max-h-[calc(100dvh-8rem)] flex-col overflow-hidden rounded-xl border border-border bg-[#171d2a] text-sm shadow-2xl shadow-black/50 sm:right-0 sm:left-auto sm:w-[23rem]">
       <div className="flex items-center justify-between px-4 pt-3">
         <h2 className="font-semibold">Notifications</h2>
-        <button aria-label="Fermer les notifications" className="rounded p-2 hover:bg-white/10" onClick={() => { setOpen(false); trigger.current?.focus(); }}><X size={16} /></button>
+        <button aria-label="Fermer les notifications" className="rounded p-2 hover:bg-white/10" onClick={() => { closePanel(); trigger.current?.focus(); }}><X size={16} /></button>
       </div>
       <div className="flex items-center gap-3 border-b border-white/10 px-4 text-xs">
         {["Toutes", "Non lues"].map((label, i) => <button key={label} aria-pressed={Boolean(excluded) === Boolean(i)}
           className="min-h-10 border-b-2 border-transparent text-muted aria-pressed:border-primary aria-pressed:text-primary"
           onClick={() => setExcluded(i ? new Set(data?.items.filter(item => !unread(item)).map(eventKey)) : null)}>{label}</button>)}
       </div>
-      <div key={excluded ? "unread" : "all"} className="min-h-0 overflow-y-auto overscroll-contain"><ActivityList excluded={excluded} onSelect={() => setOpen(false)} /></div>
+      <div ref={scrollArea} key={excluded ? "unread" : "all"} className="min-h-0 overflow-y-auto overscroll-contain"><ActivityList excluded={excluded} onSelect={closePanel} /></div>
       <div className="flex items-center justify-between border-t border-white/10 px-4 py-3 text-xs text-primary">
-        <Link className="flex items-center gap-1" href="/incidents" onClick={() => setOpen(false)}>Historique <ArrowUpRight size={14} aria-hidden /></Link>
-        <Link className="flex items-center gap-1" href="/settings#notifications" onClick={() => setOpen(false)}><Settings2 size={14} aria-hidden />Alertes e-mail</Link>
+        <Link className="flex items-center gap-1" href="/incidents" onClick={closePanel}>Historique <ArrowUpRight size={14} aria-hidden /></Link>
+        <Link className="flex items-center gap-1" href="/settings#notifications" onClick={closePanel}><Settings2 size={14} aria-hidden />Alertes e-mail</Link>
       </div>
     </section>}
   </div>;
