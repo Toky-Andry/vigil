@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { MobileNav } from "./mobile-nav";
 import { VigilLogo } from "@/components/icons/vigil-logo";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { LiveIndicator } from "@/components/shell/live-indicator";
@@ -15,11 +17,12 @@ const HEADER = [
 export function Topbar({ email }: Props) {
   return (
     <header className={HEADER}>
+      <Suspense fallback={null}><MobileNav /></Suspense>
       <VigilLogo
         size={20}
         className="mr-auto text-sm font-semibold text-primary lg:hidden"
       />
-      <WorkspaceSwitcher />
+      <div className="hidden lg:block"><WorkspaceSwitcher /></div>
       <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 lg:order-none lg:w-auto">
         <LiveIndicator />
         <span aria-hidden="true" className="hidden h-3 w-px bg-border sm:block" />

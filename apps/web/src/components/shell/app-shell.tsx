@@ -5,7 +5,6 @@ import { WorkspaceProvider } from "./workspace-switcher";
 import { Suspense, type ReactNode } from "react";
 import { AuthGate } from "@/components/auth/auth-gate";
 import type { CurrentUser } from "@/lib/auth-api";
-import { MobileNav } from "@/components/shell/mobile-nav";
 import { Sidebar } from "@/components/shell/sidebar";
 import { Topbar } from "@/components/shell/topbar";
 import { NotificationProvider, useNotifications } from "./notification-center";
@@ -33,9 +32,6 @@ function AuthenticatedShell({ children, user }: { children: ReactNode; user: Cur
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar email={user.email} />
-        <Suspense fallback={null}>
-          <MobileNav />
-        </Suspense>
         {children}
       </div>
     </div>

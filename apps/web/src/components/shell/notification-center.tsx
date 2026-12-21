@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Bell, BellOff, CheckCheck, CircleCheck, CircleAlert, Settings2, X } from "lucide-react";
+import { createContext, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight, Bell, BellOff, CircleCheck, CircleAlert, Settings2, X } from "lucide-react";
 import { useLiveCount } from "@/hooks/use-live-count";
 import { usePolling, FALLBACK_POLL_MS } from "@/hooks/use-polling";
 import { fetchDashboard } from "@/lib/api";
@@ -62,16 +62,16 @@ export function useNotifications() {
   return feed;
 }
 
-export function ActivityList({ limit = 20, onlyUnread = false, onSelect }: {
-  limit?: number; onlyUnread?: boolean; onSelect?: () => void;
+export function ActivityList({ limit = 20, excluded, onSelect }: {
+  limit?: number; excluded?: Set<string> | null; onSelect?: () => void;
 }) {
   const { data, error, mark, unread } = useNotifications();
-  const items = data?.items.filter(item => !onlyUnread || unread(item)).slice(0, limit);
+  const items = data?.items.filter(item => !excluded?.has(eventKey(item))).slice(0, limit);
   return <>
     {error && <p role="alert" className="p-4 text-xs text-warning">{data ? "Actualisation interrompue." : "Notifications indisponibles."}</p>}
     {!data && !error && <p role="status" className="p-4 text-xs text-muted">Chargement…</p>}
     {items?.length === 0 && <div className="grid justify-items-center gap-2 px-4 py-8 text-xs text-muted">
-      <BellOff size={19} aria-hidden />{onlyUnread ? "Tout est lu." : "Aucune activité récente."}
+      <BellOff size={19} aria-hidden />{excluded ? "Tout est lu." : "Aucune activité récente."}
     </div>}
     <ul className="divide-y divide-white/8">
       {items?.map(item => {
@@ -79,7 +79,7 @@ export function ActivityList({ limit = 20, onlyUnread = false, onSelect }: {
         const time = item.resolved_at ?? item.detected_at;
         const Icon = resolved ? CircleCheck : CircleAlert;
         const color = resolved ? "text-emerald-300" : item.severity === "critical" ? "text-danger" : item.severity === "warning" ? "text-warning" : "text-primary";
-        return <li key={eventKey(item)}>
+        return <li key={eventKey(item)} data-event={unread(item) ? eventKey(item) : undefined}>
           <Link prefetch={false} href={`/incidents/${item.id}`} onClick={() => { mark([item]); onSelect?.(); }}
             className="flex items-start gap-3 px-4 py-3 hover:bg-white/5 focus-visible:outline-offset-[-3px]">
             <Icon size={16} aria-hidden className={`mt-0.5 shrink-0 ${color}`} />
@@ -101,11 +101,37 @@ export function ActivityList({ limit = 20, onlyUnread = false, onSelect }: {
 }
 
 export function NotificationCenter() {
-  const { data, mark, count } = useNotifications();
+  const { data, mark, count, unread } = useNotifications();
   const [open, setOpen] = useState(false);
-  const [onlyUnread, setOnlyUnread] = useState(false);
+  // Freeze the filter while reading so rows don't disappear under the pointer.
+  const [excluded, setExcluded] = useState<Set<string> | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const readVisible = useEffectEvent((keys: Set<string>) => {
+    const seen = data?.items.filter(item => unread(item) && keys.has(eventKey(item)));
+    if (seen?.length) mark(seen);
+  });
+
+  useEffect(() => {
+    if (!open || !panel.current || !data) return;
+    const visible = new Set<string>();
+    const flush = () => { if (!document.hidden) readVisible(visible); };
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const key = (entry.target as HTMLElement).dataset.event;
+        if (!key) continue;
+        if (entry.intersectionRatio >= 0.6) visible.add(key);
+        else visible.delete(key);
+      }
+      flush();
+    }, { threshold: 0.6 });
+    panel.current.querySelectorAll("[data-event]").forEach(row => observer.observe(row));
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, [open, data, excluded]);
 
   useEffect(() => {
     if (!open) return;
@@ -129,7 +155,7 @@ export function NotificationCenter() {
   }}>
     <button ref={trigger} type="button" aria-expanded={open} aria-controls={open ? "notification-panel" : undefined}
       aria-label={`Notifications, ${count} non lue${count === 1 ? "" : "s"}`}
-      onClick={() => { setOnlyUnread(false); setOpen(!open); }}
+      onClick={() => { setExcluded(null); setOpen(!open); }}
       className="relative grid size-9 place-items-center rounded-lg text-muted hover:bg-surface aria-expanded:bg-surface aria-expanded:text-primary">
       <Bell size={18} aria-hidden />
       {count > 0 && <span className="absolute -top-0.5 -right-1 min-w-4 rounded-full bg-primary px-1 text-center font-mono text-[10px] font-semibold text-bg">{count}</span>}
@@ -141,14 +167,11 @@ export function NotificationCenter() {
         <button aria-label="Fermer les notifications" className="rounded p-2 hover:bg-white/10" onClick={() => { setOpen(false); trigger.current?.focus(); }}><X size={16} /></button>
       </div>
       <div className="flex items-center gap-3 border-b border-white/10 px-4 text-xs">
-        {["Toutes", "Non lues"].map((label, i) => <button key={label} aria-pressed={onlyUnread === Boolean(i)}
+        {["Toutes", "Non lues"].map((label, i) => <button key={label} aria-pressed={Boolean(excluded) === Boolean(i)}
           className="min-h-10 border-b-2 border-transparent text-muted aria-pressed:border-primary aria-pressed:text-primary"
-          onClick={() => setOnlyUnread(Boolean(i))}>{label}</button>)}
-        <button disabled={!count} className="ml-auto flex items-center gap-1 text-primary disabled:opacity-50" onClick={() => mark(data?.items ?? [])}>
-          <CheckCheck size={15} aria-hidden />Tout marquer comme lu
-        </button>
+          onClick={() => setExcluded(i ? new Set(data?.items.filter(item => !unread(item)).map(eventKey)) : null)}>{label}</button>)}
       </div>
-      <div className="min-h-0 overflow-y-auto overscroll-contain"><ActivityList onlyUnread={onlyUnread} onSelect={() => setOpen(false)} /></div>
+      <div key={excluded ? "unread" : "all"} className="min-h-0 overflow-y-auto overscroll-contain"><ActivityList excluded={excluded} onSelect={() => setOpen(false)} /></div>
       <div className="flex items-center justify-between border-t border-white/10 px-4 py-3 text-xs text-primary">
         <Link className="flex items-center gap-1" href="/incidents" onClick={() => setOpen(false)}>Historique <ArrowUpRight size={14} aria-hidden /></Link>
         <Link className="flex items-center gap-1" href="/settings#notifications" onClick={() => setOpen(false)}><Settings2 size={14} aria-hidden />Alertes e-mail</Link>
